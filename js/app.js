@@ -819,6 +819,16 @@
     if (sidebar) {
       sidebar.classList.toggle('admin', isAdmin);
       sidebar.classList.remove('open');
+      let backdrop = document.getElementById('sidebar-backdrop');
+      if (!backdrop && sidebar.parentElement) {
+        backdrop = document.createElement('div');
+        backdrop.id = 'sidebar-backdrop';
+        backdrop.className = 'sidebar-backdrop';
+        backdrop.setAttribute('data-command', 'close-menu');
+        sidebar.insertAdjacentElement('afterend', backdrop);
+      }
+      if (backdrop) backdrop.classList.remove('open');
+      document.body.classList.remove('menu-open');
     }
     if (rolePill) rolePill.textContent = isAdmin ? (isSuperAdmin ? 'SUPERADMIN' : 'ADMINISTRACIÓN') : 'ÁREA DE CLIENTE';
     if (navClient) navClient.hidden = isAdmin;
@@ -1185,9 +1195,27 @@
         go(isAdminPortal ? 'login' : 'home');
         toast('Has cerrado sesión.');
         break;
-      case 'menu':
-        document.getElementById('sidebar')?.classList.toggle('open');
+      case 'menu': {
+        const sb = document.getElementById('sidebar');
+        let bd = document.getElementById('sidebar-backdrop');
+        if (sb && !bd && sb.parentElement) {
+          bd = document.createElement('div');
+          bd.id = 'sidebar-backdrop';
+          bd.className = 'sidebar-backdrop';
+          bd.setAttribute('data-command', 'close-menu');
+          sb.insertAdjacentElement('afterend', bd);
+        }
+        const isOpen = sb ? sb.classList.toggle('open') : false;
+        if (bd) bd.classList.toggle('open', isOpen);
+        document.body.classList.toggle('menu-open', isOpen);
         break;
+      }
+      case 'close-menu': {
+        document.getElementById('sidebar')?.classList.remove('open');
+        document.getElementById('sidebar-backdrop')?.classList.remove('open');
+        document.body.classList.remove('menu-open');
+        break;
+      }
       case 'open-room-modal': {
         editingRoomMode = false;
         const modal = document.getElementById('room-modal');
