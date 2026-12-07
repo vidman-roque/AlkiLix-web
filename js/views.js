@@ -243,7 +243,7 @@
                 </label>
                 <label class="field">
                   <span>Monto depositado (S/) *</span>
-                  <input type="number" name="montoPagado" id="client-payment-amount-input" value="${e(clientPendingPeriods[0]?.montoPeriodo || 520)}" min="1" step="0.01" required>
+                  <input type="number" name="montoPagado" id="client-payment-amount-input" value="${e(clientPendingPeriods[0]?.montoPeriodo || 200)}" min="1" step="0.01" required>
                 </label>
               </div>
               ${paymentMethodPicker(CLIENT_PAYMENT_METHODS, '')}
@@ -540,11 +540,11 @@
             <div class="field-row-2">
               <label class="field">
                 <span>Monto mensual (S/) *</span>
-                <input type="number" name="montoMensual" id="rental-monthly-amount" value="${e(availRooms[0]?.price || 520)}" min="1" required>
+                <input type="number" name="montoMensual" id="rental-monthly-amount" value="${e(availRooms[0]?.price || 200)}" min="200" required>
               </label>
               <label class="field">
                 <span>Monto de garantía (S/) *</span>
-                <input type="number" name="montoGarantia" value="${e(availRooms[0]?.price || 520)}" min="0" required>
+                <input type="number" name="montoGarantia" value="${e(availRooms[0]?.price || 200)}" min="0" required>
               </label>
             </div>
             <button type="submit" class="button" ${availRooms.length === 0 ? 'disabled' : ''}>Confirmar y registrar alquiler →</button>
@@ -706,7 +706,7 @@
           <div class="field-row-2">
             <label class="field">
               <span>Monto pagado (S/) *</span>
-              <input type="number" name="montoPagado" id="payment-amount-input" value="${e(pendingPeriods[0]?.montoPeriodo || 520)}" min="1" step="0.01" required>
+              <input type="number" name="montoPagado" id="payment-amount-input" value="${e(pendingPeriods[0]?.montoPeriodo || 200)}" min="1" step="0.01" required>
             </label>
             <label class="field">
               <span>Fecha de pago *</span>

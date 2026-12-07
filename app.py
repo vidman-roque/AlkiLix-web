@@ -104,9 +104,9 @@ SEED_DATA = {
             "neighborhood": "Av. Floral",
             "city": "Puno",
             "address": "Av. Floral, cerca a la UNA Puno · Puno · Habitación 101",
-            "price": 520.00,
-            "size": 16,
-            "bed": "Cama doble",
+            "price": 200.00,
+            "size": 14,
+            "bed": "Cama plaza y media",
             "orientation": "Exterior",
             "status": "Disponible",
             "entry": "Inmediata",
@@ -114,8 +114,8 @@ SEED_DATA = {
             "image": "room-5",
             "saved": 0,
             "metro": "A 3 min a pie de la puerta principal de la UNA Puno",
-            "description1": "Una habitación exterior, tranquila y llena de luz en Av. Floral, cerca de la UNA Puno. Cuenta con cama doble, armario amplio y un escritorio junto a la ventana: el rincón perfecto para estudiar o trabajar.",
-            "description2": "Compartirás un piso cuidado con otras personas, cocina equipada y un salón donde desconectar. A 3 minutos a pie de la UNA Puno, cerca de comedores, librerías y movilidad urbana.",
+            "description1": "Una habitación exterior, tranquila y llena de luz en Av. Floral, cerca de la UNA Puno. Cuenta con cama cómoda, armario amplio y un escritorio junto a la ventana: el rincón perfecto para estudiar o trabajar.",
+            "description2": "Compartirás un piso cuidado con otras personas, cocina equipada y wifi de alta velocidad. A 3 minutos a pie de la UNA Puno, cerca de comedores, librerías y movilidad urbana.",
         },
         {
             "id": "102",
@@ -124,8 +124,8 @@ SEED_DATA = {
             "neighborhood": "Av. Sesquicentenario",
             "city": "Puno",
             "address": "Av. Sesquicentenario, frente a la UNA Puno · Puno · Habitación 102",
-            "price": 480.00,
-            "size": 14,
+            "price": 240.00,
+            "size": 15,
             "bed": "Cama doble",
             "orientation": "Exterior",
             "status": "Disponible",
@@ -136,6 +136,46 @@ SEED_DATA = {
             "metro": "A 2 min a pie de la Ciudad Universitaria UNA Puno",
             "description1": "Habitación acogedora y luminosa en Av. Sesquicentenario, a pasos de la UNA Puno, diseñada para ofrecer comodidad y concentración desde el primer día.",
             "description2": "Piso compartido tranquilo con cocina equipada, salón amplio y excelente conexión con zonas universitarias y parques.",
+        },
+        {
+            "id": "103",
+            "name": "Kantuta",
+            "headline": "Kantuta, práctica y silenciosa",
+            "neighborhood": "Barrio San José",
+            "city": "Puno",
+            "address": "Barrio San José, cerca a la UNA Puno · Puno · Habitación 103",
+            "price": 220.00,
+            "size": 14,
+            "bed": "Cama plaza y media",
+            "orientation": "Interior luminosa",
+            "status": "Disponible",
+            "entry": "Inmediata",
+            "entryFull": "Entrada inmediata disponible",
+            "image": "room-1",
+            "saved": 0,
+            "metro": "A 5 min a pie del campus universitario UNA Puno",
+            "description1": "Espacio económico y silencioso en Barrio San José, ideal para estudiantes que buscan tranquilidad, escritorio amplio y servicios incluidos.",
+            "description2": "Ambiente ordenado con acceso independiente, internet fibra óptica y agua caliente todo el día.",
+        },
+        {
+            "id": "104",
+            "name": "Terraza",
+            "headline": "Terraza, amplitud con baño privado",
+            "neighborhood": "Av. Floral",
+            "city": "Puno",
+            "address": "Av. Floral, zona universitaria · Puno · Habitación 104",
+            "price": 280.00,
+            "size": 18,
+            "bed": "Cama doble",
+            "orientation": "Exterior",
+            "status": "Disponible",
+            "entry": "Inmediata",
+            "entryFull": "Entrada inmediata disponible",
+            "image": "room-2",
+            "saved": 0,
+            "metro": "A 4 min de la puerta principal de la UNA Puno",
+            "description1": "Habitación amplia con excelente iluminación natural, baño privado, clóset empotrado y escritorio de estudio.",
+            "description2": "Ubicada en zona segura y comercial de Av. Floral con todos los servicios básicos incluidos en la mensualidad.",
         },
     ],
     "settings": {
@@ -160,7 +200,7 @@ def generate_monthly_periods(cur, id_alquiler: int, start_str: str, end_str: str
         end_dt = datetime.strptime(end_str[:10], "%Y-%m-%d").date()
     except Exception:
         start_dt = date.today()
-        end_dt = date(start_dt.year, min(12, start_dt.month + 2), start_dt.day)
+        end_dt = date(start_dt.year, min(12, start_dt.month + 2), min(start_dt.day, 28))
 
     year, month = start_dt.year, start_dt.month
     day = min(start_dt.day, 28)
@@ -825,13 +865,15 @@ def api_register():
                 """,
                 (user_id, email.split("@")[0], full_name, initials, email, phone, password),
             )
-            cur.execute(
-                """
-                INSERT INTO `inquilino` (`nombres`, `dni`, `telefono`, `correo`, `habitacion_numero`)
-                VALUES (%s, %s, %s, %s, NULL)
-                """,
-                (full_name, dni, phone, email),
-            )
+            cur.execute("SELECT `codigo_inquilino` FROM `inquilino` WHERE `dni` = %s OR LOWER(`correo`) = %s LIMIT 1;", (dni, email))
+            if not cur.fetchone():
+                cur.execute(
+                    """
+                    INSERT INTO `inquilino` (`nombres`, `dni`, `telefono`, `correo`, `habitacion_numero`)
+                    VALUES (%s, %s, %s, %s, NULL)
+                    """,
+                    (full_name, dni, phone, email),
+                )
     conn.close()
     return jsonify({"userId": user_id, "state": fetch_full_state()})
 
@@ -909,7 +951,9 @@ def api_save_room():
     room_id = str(body.get("id") or "").strip()
     name = str(body.get("name") or f"Habitación {room_id}").strip()
     hood = str(body.get("neighborhood") or "Av. Floral").strip()
-    price = float(body.get("price") or 500)
+    price = float(body.get("price") or 200)
+    if price < 200:
+        return jsonify({"ok": False, "error": "El precio mensual de la habitación debe ser desde S/ 200."}), 400
     size = int(body.get("size") or 16)
     status = str(body.get("status") or "Disponible").strip()
     entry = str(body.get("entry") or "Inmediata").strip()
@@ -1000,8 +1044,15 @@ def api_create_tenant():
     email = str(body.get("correo") or body.get("email") or "").strip().lower()
     room_id = body.get("roomId") or None
 
+    if not name or not dni.isdigit() or len(dni) != 8:
+        return jsonify({"ok": False, "error": "Ingrese nombres completos y un DNI válido de 8 dígitos."}), 400
+
     conn = get_connection()
     with conn.cursor() as cur:
+        cur.execute("SELECT `codigo_inquilino` FROM `inquilino` WHERE `dni` = %s LIMIT 1;", (dni,))
+        if cur.fetchone():
+            conn.close()
+            return jsonify({"ok": False, "error": "El inquilino con ese DNI ya se encuentra registrado."}), 400
         cur.execute(
             """
             INSERT INTO `inquilino` (`nombres`, `dni`, `telefono`, `correo`, `habitacion_numero`)
@@ -1010,6 +1061,8 @@ def api_create_tenant():
             (name, dni, phone, email, room_id),
         )
         tenant_id = cur.lastrowid
+        if room_id:
+            cur.execute("UPDATE `habitacion` SET `estado` = 'Ocupada', `entrada` = 'Alquiler vigente' WHERE `numero` = %s;", (str(room_id),))
         initials = "".join(p[0].upper() for p in name.split()[:2] if p) or "IN"
         user_id = f"u-inq-{tenant_id}"
         cur.execute(
@@ -1029,9 +1082,15 @@ def api_delete_tenant(tenant_id):
     with conn.cursor() as cur:
         cur.execute("SELECT `correo`, `habitacion_numero` FROM `inquilino` WHERE `codigo_inquilino` = %s;", (tenant_id,))
         row = cur.fetchone()
+        cur.execute("DELETE FROM `comprobante_pago` WHERE `id_pago` IN (SELECT `id_pago` FROM `pago` WHERE `codigo_inquilino` = %s);", (tenant_id,))
+        cur.execute("DELETE FROM `pago` WHERE `codigo_inquilino` = %s;", (tenant_id,))
+        cur.execute("DELETE FROM `periodo_pago` WHERE `id_alquiler` IN (SELECT `id_alquiler` FROM `alquiler` WHERE `codigo_inquilino` = %s);", (tenant_id,))
+        cur.execute("DELETE FROM `alquiler` WHERE `codigo_inquilino` = %s;", (tenant_id,))
+        cur.execute("DELETE FROM `observacion` WHERE `codigo_inquilino` = %s;", (tenant_id,))
+        cur.execute("DELETE FROM `falta_incumplimiento` WHERE `codigo_inquilino` = %s;", (tenant_id,))
         cur.execute("DELETE FROM `inquilino` WHERE `codigo_inquilino` = %s;", (tenant_id,))
         if row and row.get("correo"):
-            cur.execute("DELETE FROM `usuario` WHERE `correo` = %s AND `rol` != 'admin';", (row["correo"],))
+            cur.execute("DELETE FROM `usuario` WHERE `correo` = %s AND `rol` NOT IN ('admin', 'superadmin') AND `id_usuario` != 'u-vidman-admin';", (row["correo"],))
         if row and row.get("habitacion_numero"):
             cur.execute("UPDATE `habitacion` SET `estado` = 'Disponible', `entrada` = 'Inmediata' WHERE `numero` = %s;", (row["habitacion_numero"],))
     conn.close()
@@ -1040,13 +1099,32 @@ def api_delete_tenant(tenant_id):
 
 @app.route("/api/users/<user_id>", methods=["DELETE"])
 def api_delete_user(user_id):
+    if str(user_id) == "u-vidman-admin":
+        return jsonify({"ok": False, "error": "No se puede eliminar al Superadmin principal."}), 400
     conn = get_connection()
     with conn.cursor() as cur:
-        cur.execute("SELECT `correo` FROM `usuario` WHERE `id_usuario` = %s;", (str(user_id),))
+        cur.execute("SELECT `correo`, `rol` FROM `usuario` WHERE `id_usuario` = %s;", (str(user_id),))
         row = cur.fetchone()
-        cur.execute("DELETE FROM `usuario` WHERE `id_usuario` = %s AND `rol` != 'admin';", (str(user_id),))
+        if row and row.get("rol") in ("admin", "superadmin"):
+            conn.close()
+            return jsonify({"ok": False, "error": "No se puede eliminar una cuenta con rol Administrador."}), 400
         if row and row.get("correo"):
+            cur.execute("SELECT `codigo_inquilino`, `habitacion_numero` FROM `inquilino` WHERE `correo` = %s;", (row["correo"],))
+            t_rows = cur.fetchall()
+            for tr in t_rows:
+                tid = tr["codigo_inquilino"]
+                cur.execute("DELETE FROM `comprobante_pago` WHERE `id_pago` IN (SELECT `id_pago` FROM `pago` WHERE `codigo_inquilino` = %s);", (tid,))
+                cur.execute("DELETE FROM `pago` WHERE `codigo_inquilino` = %s;", (tid,))
+                cur.execute("DELETE FROM `periodo_pago` WHERE `id_alquiler` IN (SELECT `id_alquiler` FROM `alquiler` WHERE `codigo_inquilino` = %s);", (tid,))
+                cur.execute("DELETE FROM `alquiler` WHERE `codigo_inquilino` = %s;", (tid,))
+                cur.execute("DELETE FROM `observacion` WHERE `codigo_inquilino` = %s;", (tid,))
+                cur.execute("DELETE FROM `falta_incumplimiento` WHERE `codigo_inquilino` = %s;", (tid,))
+                if tr.get("habitacion_numero"):
+                    cur.execute("UPDATE `habitacion` SET `estado` = 'Disponible', `entrada` = 'Inmediata' WHERE `numero` = %s;", (tr["habitacion_numero"],))
             cur.execute("DELETE FROM `inquilino` WHERE `correo` = %s;", (row["correo"],))
+        cur.execute("DELETE FROM `pago` WHERE `id_usuario` = %s;", (str(user_id),))
+        cur.execute("DELETE FROM `reporte` WHERE `id_usuario` = %s;", (str(user_id),))
+        cur.execute("DELETE FROM `usuario` WHERE `id_usuario` = %s AND `rol` NOT IN ('admin', 'superadmin');", (str(user_id),))
     conn.close()
     return jsonify({"deleted": str(user_id), "state": fetch_full_state()})
 
@@ -1059,11 +1137,20 @@ def api_create_rental():
     room_id = str(body.get("roomId") or "").strip()
     start_str = str(body.get("fechaInicio") or body.get("start") or date.today().isoformat()).strip()
     end_str = str(body.get("fechaVencimiento") or body.get("end") or "2027-02-28").strip()
-    amount = float(body.get("montoMensual") or body.get("amount") or 500)
+    amount = float(body.get("montoMensual") or body.get("amount") or 200)
     deposit = float(body.get("montoGarantia") or body.get("deposit") or amount)
+    if not room_id or end_str <= start_str:
+        return jsonify({"ok": False, "error": "Verifique la habitación seleccionada y que la fecha de vencimiento sea posterior al inicio."}), 400
+    if amount < 200:
+        return jsonify({"ok": False, "error": "La mensualidad del alquiler debe ser desde S/ 200."}), 400
 
     conn = get_connection()
     with conn.cursor() as cur:
+        cur.execute("SELECT `estado` FROM `habitacion` WHERE `numero` = %s LIMIT 1;", (room_id,))
+        rm_row = cur.fetchone()
+        if not rm_row or rm_row["estado"] != "Disponible":
+            conn.close()
+            return jsonify({"ok": False, "error": "La habitación seleccionada no está disponible para alquilar."}), 400
         cur.execute(
             """
             INSERT INTO `alquiler` (`codigo_propietario`, `codigo_inquilino`, `habitacion_numero`, `fecha_inicio`, `fecha_vencimiento`, `monto_mensual`, `monto_garantia`, `estado`)
@@ -1118,6 +1205,14 @@ def api_create_payment():
 
     conn = get_connection()
     with conn.cursor() as cur:
+        cur.execute("SELECT `estado` FROM `periodo_pago` WHERE `id_periodo` = %s LIMIT 1;", (period_id,))
+        per_row = cur.fetchone()
+        if per_row and per_row["estado"] == "Pagado":
+            conn.close()
+            return jsonify({"ok": False, "error": "El período seleccionado ya se encuentra pagado."}), 400
+        cur.execute("SELECT `id_usuario` FROM `usuario` WHERE `id_usuario` = %s LIMIT 1;", (user_id,))
+        if not cur.fetchone():
+            user_id = "u-vidman-admin"
         cur.execute(
             """
             INSERT INTO `pago` (`id_periodo`, `codigo_inquilino`, `id_usuario`, `monto_pagado`, `fecha_pago`, `medio_pago`, `banco_deposito`, `numero_operacion`, `estado_validacion`)
@@ -1198,6 +1293,10 @@ def api_create_observation():
     tenant_id = int(body["tenantId"]) if body.get("tenantId") else None
     obs_date = str(body.get("fecha") or body.get("date") or date.today().isoformat()).strip()
     desc = str(body.get("descripcion") or body.get("description") or "").strip()
+    if bool(room_id) == bool(tenant_id):
+        return jsonify({"ok": False, "error": "Restricción {xor}: seleccione exclusivamente una habitación o un inquilino."}), 400
+    if not desc:
+        return jsonify({"ok": False, "error": "Ingrese la descripción de la observación."}), 400
 
     conn = get_connection()
     with conn.cursor() as cur:
@@ -1249,9 +1348,9 @@ def api_create_request():
     body = request.get_json(silent=True) or {}
     conn = get_connection()
     with conn.cursor() as cur:
-        cur.execute("SELECT COUNT(*) AS c FROM `solicitud_contacto`;")
-        count = cur.fetchone()["c"]
-        code = f"ALK-{count + 1:03d}"
+        cur.execute("SELECT COALESCE(MAX(`id_solicitud`), 0) + 1 AS next_id FROM `solicitud_contacto`;")
+        next_id = cur.fetchone()["next_id"]
+        code = f"ALK-{next_id:03d}"
         name = str(body.get("name") or "Vidman Roque").strip()
         email = str(body.get("email") or "vidman.roque@alkilix.com").strip()
         phone = str(body.get("phone") or "999000001").strip()
@@ -1368,18 +1467,36 @@ def api_update_profile():
     name = str(body.get("name") or "Vidman Roque").strip()
     email = str(body.get("email") or "vidman.roque@alkilix.com").strip()
     phone = str(body.get("phone") or "999000001").strip()
+    new_password = str(body.get("password") or "").strip()
     initials = "".join(part[0].upper() for part in name.split()[:2] if part) or "VR"
 
     conn = get_connection()
     with conn.cursor() as cur:
-        cur.execute(
-            """
-            UPDATE `usuario`
-            SET `nombre_completo` = %s, `iniciales` = %s, `correo` = %s, `telefono` = %s
-            WHERE `id_usuario` = %s;
-            """,
-            (name, initials, email, phone, user_id),
-        )
+        cur.execute("SELECT `correo` FROM `usuario` WHERE `id_usuario` = %s LIMIT 1;", (user_id,))
+        old_user = cur.fetchone()
+        if new_password:
+            cur.execute(
+                """
+                UPDATE `usuario`
+                SET `nombre_completo` = %s, `iniciales` = %s, `correo` = %s, `telefono` = %s, `contrasena` = %s
+                WHERE `id_usuario` = %s;
+                """,
+                (name, initials, email, phone, new_password, user_id),
+            )
+        else:
+            cur.execute(
+                """
+                UPDATE `usuario`
+                SET `nombre_completo` = %s, `iniciales` = %s, `correo` = %s, `telefono` = %s
+                WHERE `id_usuario` = %s;
+                """,
+                (name, initials, email, phone, user_id),
+            )
+        if old_user and old_user.get("correo"):
+            cur.execute(
+                "UPDATE `inquilino` SET `nombres` = %s, `correo` = %s, `telefono` = %s WHERE `correo` = %s;",
+                (name, email, phone, old_user["correo"]),
+            )
     conn.close()
     return jsonify({"state": fetch_full_state()})
 
@@ -1527,4 +1644,4 @@ if __name__ == "__main__":
     print(f"AlkiLix (Python + MySQL phpMyAdmin 'alkilix') corriendo en:")
     print(f"  -> Portal Cliente / Público: http://127.0.0.1:{port}/")
     print(f"  -> Portal Administración:    http://127.0.0.1:{port}/admin.html")
-    app.run(host="127.0.0.1", port=port, debug=False)
+    app.run(host="0.0.0.0", port=port, debug=False)

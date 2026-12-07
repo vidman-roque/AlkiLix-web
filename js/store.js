@@ -1,8 +1,8 @@
 /* Estado de AlkiLix alineado con el Documento de Diseño, Documento de Análisis y ERS (CU-01 a CU-15). */
 (() => {
   'use strict';
-  const KEY = 'alkilix.clean.v4';
-  const SESSION = 'alkilix.clean.session.v4';
+  const KEY = 'alkilix.clean.v5';
+  const SESSION = 'alkilix.clean.session.v5';
   const clone = value => JSON.parse(JSON.stringify(value));
   const uid = prefix => `${prefix}-${Date.now().toString(36).toUpperCase().slice(-4)}`;
   const MONTHS_ES = ['', 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
@@ -48,9 +48,9 @@
         neighborhood: 'Av. Floral',
         city: 'Puno',
         address: 'Av. Floral, cerca a la UNA Puno · Puno · Habitación 101',
-        price: 520,
-        size: 16,
-        bed: 'Cama doble',
+        price: 200,
+        size: 14,
+        bed: 'Cama plaza y media',
         orientation: 'Exterior',
         status: 'Disponible',
         entry: 'Inmediata',
@@ -58,8 +58,8 @@
         image: 'room-5',
         saved: false,
         metro: 'A 3 min a pie de la puerta principal de la UNA Puno',
-        description1: 'Una habitación exterior, tranquila y llena de luz en Av. Floral, cerca de la UNA Puno. Cuenta con cama doble, armario amplio y un escritorio junto a la ventana: el rincón perfecto para estudiar o trabajar.',
-        description2: 'Compartirás un piso cuidado con otras personas, cocina equipada y un salón donde desconectar. A 3 minutos a pie de la UNA Puno, cerca de comedores, librerías y movilidad urbana.'
+        description1: 'Una habitación exterior, tranquila y llena de luz en Av. Floral, cerca de la UNA Puno. Cuenta con cama cómoda, armario amplio y un escritorio junto a la ventana: el rincón perfecto para estudiar o trabajar.',
+        description2: 'Compartirás un piso cuidado con otras personas, cocina equipada y wifi de alta velocidad. A 3 minutos a pie de la UNA Puno, cerca de comedores, librerías y movilidad urbana.'
       },
       {
         id: '102',
@@ -68,8 +68,8 @@
         neighborhood: 'Av. Sesquicentenario',
         city: 'Puno',
         address: 'Av. Sesquicentenario, frente a la UNA Puno · Puno · Habitación 102',
-        price: 480,
-        size: 14,
+        price: 240,
+        size: 15,
         bed: 'Cama doble',
         orientation: 'Exterior',
         status: 'Disponible',
@@ -80,6 +80,46 @@
         metro: 'A 2 min a pie de la Ciudad Universitaria UNA Puno',
         description1: 'Habitación acogedora y luminosa en Av. Sesquicentenario, a pasos de la UNA Puno, diseñada para ofrecer comodidad y concentración desde el primer día.',
         description2: 'Piso compartido tranquilo con cocina equipada, salón amplio y excelente conexión con zonas universitarias y parques.'
+      },
+      {
+        id: '103',
+        name: 'Kantuta',
+        headline: 'Kantuta, práctica y silenciosa',
+        neighborhood: 'Barrio San José',
+        city: 'Puno',
+        address: 'Barrio San José, cerca a la UNA Puno · Puno · Habitación 103',
+        price: 220,
+        size: 14,
+        bed: 'Cama plaza y media',
+        orientation: 'Interior luminosa',
+        status: 'Disponible',
+        entry: 'Inmediata',
+        entryFull: 'Entrada inmediata disponible',
+        image: 'room-1',
+        saved: false,
+        metro: 'A 5 min a pie del campus universitario UNA Puno',
+        description1: 'Espacio económico y silencioso en Barrio San José, ideal para estudiantes que buscan tranquilidad, escritorio amplio y servicios incluidos.',
+        description2: 'Ambiente ordenado con acceso independiente, internet fibra óptica y agua caliente todo el día.'
+      },
+      {
+        id: '104',
+        name: 'Terraza',
+        headline: 'Terraza, amplitud con baño privado',
+        neighborhood: 'Av. Floral',
+        city: 'Puno',
+        address: 'Av. Floral, zona universitaria · Puno · Habitación 104',
+        price: 280,
+        size: 18,
+        bed: 'Cama doble',
+        orientation: 'Exterior',
+        status: 'Disponible',
+        entry: 'Inmediata',
+        entryFull: 'Entrada inmediata disponible',
+        image: 'room-2',
+        saved: false,
+        metro: 'A 4 min de la puerta principal de la UNA Puno',
+        description1: 'Habitación amplia con excelente iluminación natural, baño privado, clóset empotrado y escritorio de estudio.',
+        description2: 'Ubicada en zona segura y comercial de Av. Floral con todos los servicios básicos incluidos en la mensualidad.'
       }
     ],
     tenants: [
@@ -231,7 +271,7 @@
     ensureRole,
     uid,
     loginDemo(role) {
-      const u = data.users.find(item => item.role === (role === 'admin' ? 'admin' : 'client')) || data.users[0];
+      const u = data.users.find(item => (role === 'admin' ? isAdminRole(item.role) : item.role === 'client')) || data.users[0];
       setSession(u);
       return u;
     },
@@ -384,6 +424,10 @@
     async saveRoom(values) {
       const isEditing = Boolean(values.isEditing);
       const roomId = String(values.id || '').trim();
+      const numPrice = Number(values.price || 0);
+      if (!numPrice || numPrice < 200) {
+        return { ok: false, error: 'El precio mensual de la habitación debe ser desde S/ 200.' };
+      }
       const dup = data.rooms.find(r => r.id === roomId);
       if (dup && !isEditing) {
         return { ok: false, error: 'La habitación ya se encuentra registrada' };
@@ -410,7 +454,7 @@
           neighborhood: values.neighborhood || 'Av. Floral',
           city: 'Puno',
           address: `Jr. Universitario, ${values.neighborhood || 'Av. Floral'} · Puno · Habitación ${id}`,
-          price: Number(values.price) || 500,
+          price: Number(values.price) || 200,
           size: Number(values.size) || 16,
           bed: 'Cama doble',
           orientation: 'Exterior',
@@ -480,7 +524,7 @@
       transact(d => {
         d.tenants = d.tenants.filter(t => String(t.id) !== String(tenantId));
         if (target.userId) {
-          d.users = d.users.filter(u => u.id !== target.userId || u.role === 'admin');
+          d.users = d.users.filter(u => u.id !== target.userId || isAdminRole(u.role));
         }
       });
       apiCall(`/api/tenants/${encodeURIComponent(tenantId)}`, 'DELETE');
@@ -488,7 +532,7 @@
     },
     deleteUser(userId) {
       const target = data.users.find(u => u.id === String(userId));
-      if (!target || target.role === 'admin') return null;
+      if (!target || isAdminRole(target.role) || target.id === 'u-vidman-admin') return null;
       transact(d => {
         d.users = d.users.filter(u => u.id !== String(userId));
         d.tenants = d.tenants.filter(t => t.userId !== String(userId));
@@ -513,6 +557,9 @@
       }
       if (fechaVencimiento <= fechaInicio) {
         return { ok: false, error: 'La fecha de vencimiento debe ser posterior a la fecha de inicio.' };
+      }
+      if (montoMensual && montoMensual < 200) {
+        return { ok: false, error: 'La mensualidad del alquiler debe ser desde S/ 200.' };
       }
       const room = data.rooms.find(r => r.id === roomId);
       if (!room || room.status !== 'Disponible') {

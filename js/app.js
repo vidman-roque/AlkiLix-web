@@ -209,7 +209,7 @@
   }
 
   function getClientIncidents(u) {
-    if (!u || u.role === 'admin') return [];
+    if (!u || u.role === 'admin' || u.role === 'superadmin') return [];
     const tenant = S.data.tenants.find(
       t => t.userId === u.id || (t.correo && t.correo.toLowerCase() === u.email.toLowerCase()) || (t.nombres && t.nombres.toLowerCase() === u.name.toLowerCase())
     );
@@ -914,7 +914,7 @@
       neighborhood: 'Av. Floral',
       city: 'Puno',
       address: 'Cerca a la UNA Puno · Puno',
-      price: 520,
+      price: 200,
       size: 16,
       bed: 'Cama doble',
       orientation: 'Exterior',
@@ -1188,7 +1188,7 @@
         break;
       }
       case 'open-user-settings':
-        go(isAdminPortal || S.user()?.role === 'admin' ? 'settings' : 'clientProfile');
+        go(isAdminPortal || ['admin', 'superadmin'].includes(S.user()?.role) ? 'settings' : 'clientProfile');
         break;
       case 'logout':
         S.logout();
@@ -1226,6 +1226,8 @@
           idInput.value = String(100 + S.data.rooms.length + 1);
         }
         document.getElementById('modal-room-name').value = '';
+        const priceEl = document.getElementById('modal-room-price');
+        if (priceEl) priceEl.value = '200';
         const imgHidden = document.getElementById('modal-room-image');
         const imgPrev = document.getElementById('modal-room-image-preview');
         const imgFile = document.getElementById('modal-room-image-file');
@@ -1383,7 +1385,7 @@
           neighborhood: 'Av. Floral',
           city: 'Puno',
           address: 'Cerca a la UNA Puno · Puno',
-          price: 520,
+          price: 200,
           size: 16,
           bed: 'Cama doble',
           orientation: 'Exterior',
@@ -1484,7 +1486,7 @@
         if (pop) {
           const willOpen = pop.hidden;
           pop.hidden = !pop.hidden;
-          if (willOpen && (isAdminPortal || S.user()?.role === 'admin')) {
+          if (willOpen && (isAdminPortal || ['admin', 'superadmin'].includes(S.user()?.role))) {
             markAdminNotificationsSeen();
             const badgeEl = document.getElementById('bell-count-badge');
             if (badgeEl) badgeEl.hidden = true;
@@ -1651,7 +1653,12 @@
       const imgPrev = document.getElementById('modal-room-image-preview');
       const reader = new FileReader();
       reader.onload = () => {
-        if (imgPrev && typeof reader.result === 'string') imgPrev.src = reader.result;
+        if (typeof reader.result === 'string') {
+          if (imgPrev) imgPrev.src = reader.result;
+          if (imgHidden && (!imgHidden.value || !imgHidden.value.startsWith('uploads/'))) {
+            imgHidden.value = reader.result;
+          }
+        }
       };
       reader.readAsDataURL(file);
 
@@ -1659,17 +1666,19 @@
         const fd = new FormData();
         fd.append('image', file);
         fetch('/api/rooms/upload-image', { method: 'POST', body: fd })
-          .then(r => r.json())
+          .then(r => (r.ok ? r.json() : Promise.reject(new Error('STATIC_HOST'))))
           .then(json => {
             if (json && json.ok && json.image) {
               if (imgHidden) imgHidden.value = json.image;
               if (imgPrev) imgPrev.src = roomImg(json.image);
               toast('Imagen de la habitación cargada correctamente.');
             } else {
-              toast(json?.error || 'No se pudo subir la imagen.');
+              toast(json?.error || 'Imagen lista en modo local.');
             }
           })
-          .catch(() => toast('Error al subir la imagen al servidor.'));
+          .catch(() => {
+            toast('Imagen de la habitación cargada correctamente.');
+          });
       }
       return;
     }
