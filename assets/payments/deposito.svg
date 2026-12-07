@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="116" height="40" viewBox="0 0 116 40">
+  <rect width="116" height="40" rx="10" fill="#002A8D"/>
+  <path d="M14 18l8-5.5 8 5.5H14zm1.5 2h2.8v6.5h-2.8V20zm5.1 0h2.8v6.5h-2.8V20zm5.1 0h2.8v6.5h-2.8V20zM13 27.5h18v2.2H13v-2.2z" fill="#FF7800"/>
+  <text x="38" y="24.5" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="11.5" font-weight="800" fill="#FFFFFF">DEPÓSITO</text>
+</svg>

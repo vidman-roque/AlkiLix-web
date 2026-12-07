@@ -1,0 +1,1366 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#141414">
+  <meta name="description"
+    content="AlkiLix: un lugar para estudiar, trabajar y sentirte en casa. Encuentra tu habitación en Puno, cerca de la UNA Puno, sin complicaciones.">
+  <title>AlkiLix · Tu habitación. Tu nuevo comienzo.</title>
+  <link rel="icon" href="logo/logoA.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/styles.css">
+  <script defer src="js/screens.js"></script>
+  <script defer src="js/store.js"></script>
+  <script defer src="js/ui.js"></script>
+  <script defer src="js/views.js"></script>
+  <script defer src="js/app.js"></script>
+</head>
+
+<body>
+  <a class="skip-link" href="#public-layout">Saltar al contenido</a>
+
+  <!-- =========================================================================
+      CABECERA PÚBLICA (Páginas 1 y 2 de Figma)
+      ========================================================================= -->
+  <header class="site-header" id="public-header">
+    <div class="container header-bar">
+      <a href="#home" class="brand" aria-label="AlkiLix, ir al inicio">
+        <img class="brand-logo" src="logo/logoA.svg" alt="AlkiLix">
+      </a>
+      <nav class="main-nav" aria-label="Navegación principal">
+        <a href="#home" class="nav-link active" data-public-nav="home">Habitaciones</a>
+        <a href="#home" data-scroll="steps-section" class="nav-link">Cómo funciona</a>
+        <a href="#home" data-scroll="public-footer" class="nav-link">Ayuda</a>
+      </nav>
+      <div class="header-actions" id="header-guest-actions">
+        <a class="btn-link" href="#login">Iniciar sesión</a>
+        <a class="button" href="#register">Crear una cuenta</a>
+      </div>
+      <div class="header-actions" id="header-user-actions" hidden>
+        <a class="btn-link" id="nav-user-space" href="#client">Mi espacio</a>
+        <button class="button secondary small" type="button" data-command="logout">Cerrar sesión</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- =========================================================================
+       CONTENEDOR PÚBLICO (Página 1: Portada/Catálogo y Página 2: Detalle)
+       ========================================================================= -->
+  <main id="public-layout" tabindex="-1">
+
+    <!-- .................... PÁGINA 1: PORTADA Y CATÁLOGO .................... -->
+    <div id="view-home" class="fade-in">
+      <div class="container">
+        <!-- Hero -->
+        <section class="hero">
+          <div class="hero-copy">
+            <span class="eyebrow">ESPACIOS PARA EMPEZAR ALGO NUEVO</span>
+            <h1>Tu habitación.<br>Tu nuevo comienzo.</h1>
+            <p>Un lugar para estudiar, trabajar y sentirte en casa.<br>Encuentra tu habitación en Puno, cerca de la UNA Puno, sin
+              complicaciones.</p>
+            <div class="hero-checks">
+              <span><img class="icon" src="assets/icons/check-circle.svg" alt="">Fotos reales</span>
+              <span><img class="icon" src="assets/icons/check-circle.svg" alt="">Precios claros</span>
+              <span><img class="icon" src="assets/icons/check-circle.svg" alt="">Atención cercana</span>
+            </div>
+          </div>
+          <div class="hero-media">
+            <img src="assets/room-4.jpg" alt="Habitación luminosa con balcón y plantas en Puno, cerca de la UNA Puno">
+            <div class="hero-floating-card">
+              <span class="floating-icon"><img class="icon" src="assets/icons/house.svg" alt=""></span>
+              <div>
+                <strong>Más que una habitación, un hogar.</strong>
+                <small>Espacios cuidados para vivir a tu manera.</small>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Barra de búsqueda -->
+        <form class="search-card" data-form="catalog-search">
+          <label class="search-field">
+            <span>¿Dónde quieres vivir?</span>
+            <div class="input-with-icon">
+              <input name="neighborhood" id="search-neighborhood" type="text" placeholder="Puno, cerca de la UNA Puno"
+                value="">
+              <img class="icon" src="assets/icons/map-pin.svg" alt="">
+            </div>
+          </label>
+          <label class="search-field">
+            <span>Presupuesto mensual</span>
+            <div class="input-with-icon">
+              <select name="max" id="search-max">
+                <option value="" selected>Cualquier precio</option>
+                <option value="500">Hasta S/ 500</option>
+                <option value="600">Hasta S/ 600</option>
+                <option value="650">Hasta S/ 650</option>
+              </select>
+            </div>
+          </label>
+          <label class="search-field">
+            <span>Fecha de entrada</span>
+            <div class="input-with-icon">
+              <input name="entryDate" type="text" value="1 de diciembre de 2026">
+              <img class="icon" src="assets/icons/calendar-blank.svg" alt="">
+            </div>
+          </label>
+          <button class="button search-submit" type="submit">
+            <span>Buscar habitación</span>
+            <img class="icon icon-light" src="assets/icons/magnifying-glass.svg" alt="">
+          </button>
+        </form>
+
+        <!-- Catálogo de Habitaciones -->
+        <section class="catalog-section" id="catalog-section">
+          <div class="catalog-head">
+            <div>
+              <h2>Encuentra un lugar que vaya contigo</h2>
+              <p id="catalog-summary-text">6 habitaciones en Puno, cerca de la UNA Puno · 3 disponibles para entrar</p>
+            </div>
+            <div class="catalog-sort">
+              <span>Ordenar por:</span>
+              <select id="catalog-sort-select" aria-label="Ordenar por">
+                <option value="recommended">Recomendadas</option>
+                <option value="price-asc">Precio: menor a mayor</option>
+                <option value="price-desc">Precio: mayor a menor</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="filter-bar">
+            <div class="filter-pills" id="catalog-filter-pills">
+              <button type="button" class="pill active" data-filter-status="">Todas (6)</button>
+              <button type="button" class="pill" data-filter-status="Disponible">Disponibles (3)</button>
+              <button type="button" class="pill" data-filter-status="Reservada">Reservadas (1)</button>
+              <button type="button" class="pill" data-filter-status="Ocupada">Ocupadas (1)</button>
+              <button type="button" class="pill" data-filter-status="En mantenimiento">En mantenimiento (1)</button>
+            </div>
+            <button type="button" class="pill pill-outline" data-command="reset-filters">
+              <span>Más filtros</span>
+              <img class="icon" src="assets/icons/list.svg" alt="">
+            </button>
+          </div>
+
+          <!-- Grid de las 6 habitaciones de Figma -->
+          <div class="room-grid" id="home-room-grid">
+            <!-- Habitación 101 · Olivo -->
+            <article class="room-card" data-room-id="101">
+              <div class="room-card-media">
+                <a href="#room?room=101"><img src="assets/room-5.jpg" alt="Habitación Olivo en Av. Floral"></a>
+                <span class="badge available">Disponible</span>
+                <button type="button" class="fav-btn active" data-command="toggle-fav" data-id="101"
+                  aria-label="Guardar habitación">♥</button>
+              </div>
+              <div class="room-card-body">
+                <div class="room-location"><img class="icon" src="assets/icons/map-pin.svg" alt="">Av. Floral · Puno
+                </div>
+                <div class="room-title-row">
+                  <h3><a href="#room?room=101">Olivo</a></h3>
+                  <div class="room-price"><strong>S/ 520</strong> <small>/mes</small></div>
+                </div>
+                <p class="room-specs">16 m² · Amueblada · Wifi incluido</p>
+                <div class="room-card-footer">
+                  <span class="room-code">HAB. 101</span>
+                  <a class="room-link" href="#room?room=101">Ver habitación ↗</a>
+                </div>
+              </div>
+            </article>
+
+            <!-- Habitación 102 · Jacaranda -->
+            <article class="room-card" data-room-id="102">
+              <div class="room-card-media">
+                <a href="#room?room=102"><img src="assets/room-6.jpg" alt="Habitación Jacaranda en Av. Sesquicentenario"></a>
+                <span class="badge available">Disponible</span>
+                <button type="button" class="fav-btn" data-command="toggle-fav" data-id="102"
+                  aria-label="Guardar habitación">♡</button>
+              </div>
+              <div class="room-card-body">
+                <div class="room-location"><img class="icon" src="assets/icons/map-pin.svg" alt="">Av. Sesquicentenario · Puno
+                </div>
+                <div class="room-title-row">
+                  <h3><a href="#room?room=102">Jacaranda</a></h3>
+                  <div class="room-price"><strong>S/ 480</strong> <small>/mes</small></div>
+                </div>
+                <p class="room-specs">14 m² · Amueblada · Wifi incluido</p>
+                <div class="room-card-footer">
+                  <span class="room-code">HAB. 102</span>
+                  <a class="room-link" href="#room?room=102">Ver habitación ↗</a>
+                </div>
+              </div>
+            </article>
+
+            <!-- Habitación 201 · Terraza -->
+            <article class="room-card" data-room-id="201">
+              <div class="room-card-media">
+                <a href="#room?room=201"><img src="assets/room-3.jpg" alt="Habitación Terraza en Av. Floral"></a>
+                <span class="badge reserved">Reservada</span>
+                <button type="button" class="fav-btn" data-command="toggle-fav" data-id="201"
+                  aria-label="Guardar habitación">♡</button>
+              </div>
+              <div class="room-card-body">
+                <div class="room-location"><img class="icon" src="assets/icons/map-pin.svg" alt="">Av. Floral · Puno
+                </div>
+                <div class="room-title-row">
+                  <h3><a href="#room?room=201">Terraza</a></h3>
+                  <div class="room-price"><strong>S/ 590</strong> <small>/mes</small></div>
+                </div>
+                <p class="room-specs">20 m² · Amueblada · Wifi incluido</p>
+                <div class="room-card-footer">
+                  <span class="room-code">HAB. 201</span>
+                  <a class="room-link" href="#room?room=201">Ver habitación ↗</a>
+                </div>
+              </div>
+            </article>
+
+            <!-- Habitación 103 · Patio -->
+            <article class="room-card" data-room-id="103">
+              <div class="room-card-media">
+                <a href="#room?room=103"><img src="assets/room-2.jpg" alt="Habitación Patio en Av. Sesquicentenario"></a>
+                <span class="badge occupied">Ocupada</span>
+                <button type="button" class="fav-btn" data-command="toggle-fav" data-id="103"
+                  aria-label="Guardar habitación">♡</button>
+              </div>
+              <div class="room-card-body">
+                <div class="room-location"><img class="icon" src="assets/icons/map-pin.svg" alt="">Av. Sesquicentenario · Puno
+                </div>
+                <div class="room-title-row">
+                  <h3><a href="#room?room=103">Patio</a></h3>
+                  <div class="room-price"><strong>S/ 450</strong> <small>/mes</small></div>
+                </div>
+                <p class="room-specs">12 m² · Amueblada · Wifi incluido</p>
+                <div class="room-card-footer">
+                  <span class="room-code">HAB. 103</span>
+                  <a class="room-link" href="#room?room=103">Ver habitación ↗</a>
+                </div>
+              </div>
+            </article>
+
+            <!-- Habitación 202 · Estudio -->
+            <article class="room-card" data-room-id="202">
+              <div class="room-card-media">
+                <a href="#room?room=202"><img src="assets/room-1.jpg" alt="Habitación Estudio en Barrio San José"></a>
+                <span class="badge available">Disponible</span>
+                <button type="button" class="fav-btn active" data-command="toggle-fav" data-id="202"
+                  aria-label="Guardar habitación">♥</button>
+              </div>
+              <div class="room-card-body">
+                <div class="room-location"><img class="icon" src="assets/icons/map-pin.svg" alt="">Barrio San José · Puno
+                </div>
+                <div class="room-title-row">
+                  <h3><a href="#room?room=202">Estudio</a></h3>
+                  <div class="room-price"><strong>S/ 620</strong> <small>/mes</small></div>
+                </div>
+                <p class="room-specs">22 m² · Amueblada · Wifi incluido</p>
+                <div class="room-card-footer">
+                  <span class="room-code">HAB. 202</span>
+                  <a class="room-link" href="#room?room=202">Ver habitación ↗</a>
+                </div>
+              </div>
+            </article>
+
+            <!-- Habitación 203 · Balcón -->
+            <article class="room-card" data-room-id="203">
+              <div class="room-card-media">
+                <a href="#room?room=203"><img src="assets/room-0.jpg" alt="Habitación Balcón en Av. Floral"></a>
+                <span class="badge maintenance">En mantenimiento</span>
+                <button type="button" class="fav-btn" data-command="toggle-fav" data-id="203"
+                  aria-label="Guardar habitación">♡</button>
+              </div>
+              <div class="room-card-body">
+                <div class="room-location"><img class="icon" src="assets/icons/map-pin.svg" alt="">Av. Floral · Puno
+                </div>
+                <div class="room-title-row">
+                  <h3><a href="#room?room=203">Balcón</a></h3>
+                  <div class="room-price"><strong>S/ 550</strong> <small>/mes</small></div>
+                </div>
+                <p class="room-specs">18 m² · Amueblada · Wifi incluido</p>
+                <div class="room-card-footer">
+                  <span class="room-code">HAB. 203</span>
+                  <a class="room-link" href="#room?room=203">Ver habitación ↗</a>
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <p class="catalog-disclaimer">
+            <span class="info-dot">i</span>
+            La disponibilidad se actualiza a diario. Enviar una solicitud no implica una reserva.
+          </p>
+        </section>
+      </div>
+
+      <!-- Banda de 3 pasos (Cómo funciona) -->
+      <section class="steps-band" id="steps-section">
+        <div class="container steps-band-grid">
+          <div class="steps-intro">
+            <h2>Tu próximo hogar,<br>en tres pasos.</h2>
+            <p>Nos encargamos de hacerlo sencillo.</p>
+          </div>
+          <article class="step-item">
+            <span class="step-num">01 —</span>
+            <h3>Explora y elige</h3>
+            <p>Compara fotos, precios y disponibilidad real.</p>
+          </article>
+          <article class="step-item">
+            <span class="step-num">02 —</span>
+            <h3>Cuéntanos sobre ti</h3>
+            <p>Envía tu interés, sin pagos ni compromiso.</p>
+          </article>
+          <article class="step-item">
+            <span class="step-num">03 —</span>
+            <h3>Ven a conocerla</h3>
+            <p>Coordinamos una visita y resolvemos tus dudas.</p>
+          </article>
+        </div>
+      </section>
+    </div>
+
+    <!-- .................... PÁGINA 2: DETALLE DE HABITACIÓN .................... -->
+    <div id="view-room" class="container detail-page fade-in" hidden>
+      <nav class="detail-breadcrumb" aria-label="Ruta de navegación">
+        <a href="#home">Habitaciones</a> / <span>Puno</span> / <span id="detail-neighborhood">Av. Floral</span> /
+        <strong id="detail-crumb-name">Olivo</strong>
+      </nav>
+
+      <div class="detail-header-row">
+        <div>
+          <div class="detail-title-inline">
+            <h1 id="detail-headline">Olivo, luz para tu día a día</h1>
+            <span id="detail-status-badge" class="badge available">Disponible</span>
+          </div>
+          <p class="detail-address" id="detail-address">Av. Floral, cerca a la UNA Puno · Puno · Habitación 101</p>
+        </div>
+        <button type="button" class="button secondary save-room-btn" id="detail-save-btn" data-command="toggle-fav"
+          data-id="101">
+          <span id="detail-save-label">Guardar habitación</span>
+          <span id="detail-save-heart">♡</span>
+        </button>
+      </div>
+
+      <!-- Galería de fotografías -->
+      <div class="detail-gallery">
+        <div class="gallery-main">
+          <img id="detail-main-img" src="assets/room-5.jpg" alt="Vista principal de la habitación">
+        </div>
+        <div class="gallery-side">
+          <img src="assets/detail.jpg" alt="Escritorio y zona de estudio junto a la ventana">
+          <div class="gallery-side-bottom">
+            <img src="assets/detail-side.jpg" alt="Zonas comunes y cocina equipada">
+            <button type="button" class="photos-pill" data-command="toast-photos">Ver las 8 fotos</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cuerpo de 2 columnas: información + formulario de solicitud -->
+      <div class="detail-columns">
+        <div class="detail-left">
+          <div class="specs-strip">
+            <span><span id="detail-size">16 m²</span></span>
+            <span><img class="icon" src="assets/icons/bed.svg" alt=""> <span id="detail-bed">Cama doble</span></span>
+            <span><span id="detail-orientation">Exterior</span></span>
+            <span>Wifi incluido</span>
+          </div>
+
+          <section class="detail-block">
+            <h2>Un espacio para sentirte en casa</h2>
+            <p id="detail-desc-1">Una habitación exterior, tranquila y llena de luz en Av. Floral, cerca de la UNA Puno. Cuenta
+              con cama doble, armario amplio y un escritorio junto a la ventana: el rincón perfecto para estudiar o
+              trabajar.</p>
+            <p id="detail-desc-2">Compartirás un piso cuidado con otras tres personas, cocina equipada y un salón donde
+              desconectar. A 3 minutos a pie de la UNA Puno, cerca de comedores, librerías y movilidad urbana.</p>
+          </section>
+
+          <section class="detail-block">
+            <h2>Lo que incluye tu alquiler</h2>
+            <div class="included-grid">
+              <span><img class="icon" src="assets/icons/check.svg" alt=""> Armario y escritorio</span>
+              <span><img class="icon" src="assets/icons/check.svg" alt=""> Cocina equipada</span>
+              <span><img class="icon" src="assets/icons/check.svg" alt=""> Lavadora</span>
+              <span><img class="icon" src="assets/icons/check.svg" alt=""> Wifi de alta velocidad</span>
+              <span><img class="icon" src="assets/icons/check.svg" alt=""> Limpieza de zonas comunes</span>
+              <span><img class="icon" src="assets/icons/check.svg" alt=""> Agua y comunidad</span>
+            </div>
+          </section>
+
+          <section class="conditions-card">
+            <h3>Antes de dar el paso</h3>
+            <div class="conditions-grid">
+              <div>
+                <span class="muted-label">Fianza reembolsable</span>
+                <strong id="detail-deposit">S/ 520 · un mes</strong>
+              </div>
+              <div>
+                <span class="muted-label">Estancia mínima</span>
+                <strong>3 meses</strong>
+              </div>
+            </div>
+            <p>Una persona por habitación · No se permite fumar · Sin mascotas</p>
+            <p>Luz y gas según consumo (aprox. S/ 35/mes). Sin comisión de agencia.</p>
+          </section>
+
+          <section class="neighborhood-card">
+            <span class="pin-circle"><img class="icon" src="assets/icons/map-pin.svg" alt=""></span>
+            <div>
+              <strong>La vida de barrio, a un paso de todo</strong>
+              <p id="detail-metro">A 3 min a pie de la puerta principal de la UNA Puno</p>
+              <small>La dirección exacta se comparte al confirmar la visita.</small>
+            </div>
+          </section>
+        </div>
+
+        <!-- Tarjeta lateral de solicitud -->
+        <aside class="detail-form-card">
+          <div class="detail-price-top">
+            <div><strong id="detail-price">S/ 520</strong> <span>/mes</span></div>
+            <span id="detail-side-badge" class="badge available">Disponible</span>
+          </div>
+          <p class="detail-entry-line" id="detail-entry-text">Entrada desde el 1 de diciembre de 2026</p>
+
+          <div class="detail-form-intro">
+            <h3>¿Te imaginas aquí?</h3>
+            <p>Envíanos tu interés. Te contactaremos para conocerte y organizar una visita.</p>
+          </div>
+
+          <form class="interest-form" data-form="room-request">
+            <input type="hidden" name="roomId" id="request-room-id" value="101">
+            <label class="field">
+              <span>Nombre completo *</span>
+              <input type="text" name="name" placeholder="Tu nombre y apellidos" required>
+            </label>
+            <label class="field">
+              <span>Correo electrónico *</span>
+              <input type="email" name="email" placeholder="nombre@correo.com" required>
+            </label>
+            <label class="field">
+              <span>Teléfono *</span>
+              <input type="tel" name="phone" placeholder="+34 600 000 000" required>
+            </label>
+            <div class="field-row-2">
+              <label class="field">
+                <span>Entrada prevista *</span>
+                <input type="date" name="start" value="2026-12-01" required>
+              </label>
+              <label class="field">
+                <span>Estancia *</span>
+                <select name="stay">
+                  <option value="3 meses">3 meses</option>
+                  <option value="6 meses" selected>6 meses</option>
+                  <option value="9 meses">9 meses</option>
+                  <option value="12 meses">12 meses</option>
+                </select>
+              </label>
+            </div>
+            <label class="field">
+              <span>Cuéntanos sobre ti *</span>
+              <textarea name="message" rows="3" placeholder="¿A qué te dedicas y qué buscas en tu nuevo hogar?"
+                required></textarea>
+            </label>
+            <label class="checkbox-line">
+              <input type="checkbox" name="privacy" checked required>
+              <span>He leído y acepto la política de privacidad y el contacto sobre esta solicitud. *</span>
+            </label>
+            <button type="submit" class="button full-width">Enviar solicitud de interés ↗</button>
+            <p class="form-footnote">Sin pagos ni compromiso. Respuesta en 24–48 h.<br>Esta solicitud no reserva la
+              habitación.</p>
+          </form>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <!-- =========================================================================
+       PÁGINA 3 DE FIGMA: INICIAR SESIÓN (#login)
+       ========================================================================= -->
+  <div class="auth-split" id="view-login" hidden>
+    <aside class="auth-left-photo">
+      <img class="auth-bg-img" src="assets/auth.jpg" alt="Salón luminoso de AlkiLix">
+      <div class="auth-overlay-top">
+        <a href="#home" class="brand light" aria-label="AlkiLix, ir al inicio">
+          <img class="brand-logo" src="logo/logoA.svg" alt="AlkiLix">
+        </a>
+      </div>
+      <div class="auth-overlay-bottom">
+        <span class="eyebrow light">TU ESPACIO, TUS POSIBILIDADES</span>
+        <h2>Hay lugares que se sienten como un nuevo comienzo.</h2>
+        <p>Vuelve a tus favoritos y da el siguiente paso hacia tu próximo hogar.</p>
+        <div class="auth-badge-line">
+          <img class="icon icon-light" src="assets/icons/shield-check.svg" alt="">
+          <span>Espacios reales. Personas cercanas.</span>
+        </div>
+      </div>
+    </aside>
+
+    <section class="auth-right-pane">
+      <div class="auth-top-bar">
+        <a href="#home">← Volver a las habitaciones</a>
+        <a href="#home" data-command="help-toast">¿Necesitas ayuda?</a>
+      </div>
+
+      <div class="auth-form-box fade-in">
+        <span class="eyebrow">ACCESO ÚNICO POR ROLES</span>
+        <h1>Qué bueno verte de nuevo.</h1>
+        <p class="auth-lead">Inicia sesión con tu correo. El sistema te dirigirá automáticamente según tu rol (Superadmin, Administrador o Cliente).
+        </p>
+
+        <form class="auth-form" data-form="login">
+          <label class="field">
+            <span>Correo electrónico</span>
+            <div class="input-with-icon">
+              <input type="text" name="email" placeholder="nombre@correo.com">
+              <img class="icon" src="assets/icons/envelope.svg" alt="">
+            </div>
+          </label>
+          <label class="field">
+            <span>Contraseña</span>
+            <div class="input-with-icon">
+              <input type="password" name="password" placeholder="Introduce tu contraseña">
+              <button type="button" class="eye-toggle" data-command="toggle-password"
+                aria-label="Mostrar u ocultar contraseña">
+                <img class="icon" src="assets/icons/eye.svg" alt="">
+              </button>
+            </div>
+          </label>
+
+          <div class="auth-remember-row">
+            <label class="checkbox-inline"><input type="checkbox" checked> <span>Recordarme</span></label>
+            <a href="#login" class="teal-link" data-command="recover-toast">¿Olvidaste tu contraseña?</a>
+          </div>
+
+          <button type="submit" class="button full-width">Iniciar sesión →</button>
+        </form>
+
+        <p class="auth-switch-line">¿Aún no tienes cuenta? <a href="#register" class="teal-link">Crear una cuenta</a>
+        </p>
+      </div>
+
+      <footer class="auth-mini-footer">© 2026 AlkiLix · Privacidad · Términos y condiciones</footer>
+    </section>
+  </div>
+
+  <!-- =========================================================================
+       PÁGINA 4 DE FIGMA: REGISTRO DE CLIENTE (#register)
+       ========================================================================= -->
+  <div class="auth-split" id="view-register" hidden>
+    <aside class="auth-left-darkgreen">
+      <a href="#home" class="brand light" aria-label="AlkiLix, ir al inicio">
+        <img class="brand-logo" src="logo/logoA.svg" alt="AlkiLix">
+      </a>
+
+      <div class="register-left-body">
+        <span class="eyebrow light">AQUÍ EMPIEZA TU NUEVA ETAPA</span>
+        <h2>Un lugar para vivir.<br>Una cuenta para encontrarlo.</h2>
+        <p>Haz espacio para lo que viene. Nosotros te ayudamos a dar el primer paso.</p>
+        <img class="register-room-img" src="assets/register.jpg" alt="Dormitorio acogedor con luz natural">
+        <ul class="register-perks">
+          <li><span></span> Guarda los espacios que te gustan</li>
+          <li><span></span> Envía y sigue tus solicitudes</li>
+          <li><span></span> Gestiona tu alquiler en un solo lugar</li>
+        </ul>
+      </div>
+
+      <small class="register-left-foot">Sin costes de registro. Sin compromiso.</small>
+    </aside>
+
+    <section class="auth-right-pane">
+      <div class="auth-top-bar">
+        <a href="#home">← Volver a las habitaciones</a>
+        <a href="#login" class="teal-link">Ya tengo cuenta</a>
+      </div>
+
+      <div class="auth-form-box fade-in">
+        <span class="eyebrow">REGISTRO DE CLIENTE</span>
+        <h1>Tu próximo hogar empieza aquí.</h1>
+        <p class="auth-lead">Crea tu cuenta en un momento. Todos los campos son obligatorios.</p>
+
+        <form class="auth-form" data-form="register">
+          <div class="field-row-2">
+            <label class="field">
+              <span>Nombre *</span>
+              <input type="text" name="name" placeholder="Tu nombre">
+            </label>
+            <label class="field">
+              <span>Apellidos *</span>
+              <input type="text" name="lastname" placeholder="Tus apellidos">
+            </label>
+          </div>
+          <label class="field">
+            <span>Correo electrónico *</span>
+            <div class="input-with-icon">
+              <input type="text" name="email" placeholder="nombre@correo.com">
+              <img class="icon" src="assets/icons/envelope.svg" alt="">
+            </div>
+          </label>
+          <label class="field">
+            <span>Teléfono *</span>
+            <input type="tel" name="phone" placeholder="+34 600 000 000">
+          </label>
+          <label class="field">
+            <span>Contraseña *</span>
+            <div class="input-with-icon">
+              <input type="password" name="password" placeholder="Crea una contraseña segura">
+              <button type="button" class="eye-toggle" data-command="toggle-password"
+                aria-label="Mostrar u ocultar contraseña">
+                <img class="icon" src="assets/icons/eye.svg" alt="">
+              </button>
+            </div>
+            <small class="field-hint">Mínimo 8 caracteres, una mayúscula y un número.</small>
+          </label>
+          <label class="field">
+            <span>Confirmar contraseña *</span>
+            <div class="input-with-icon">
+              <input type="password" name="confirm" placeholder="Repite tu contraseña">
+              <button type="button" class="eye-toggle" data-command="toggle-password"
+                aria-label="Mostrar u ocultar contraseña">
+                <img class="icon" src="assets/icons/eye.svg" alt="">
+              </button>
+            </div>
+          </label>
+          <label class="checkbox-line">
+            <input type="checkbox" checked>
+            <span>Acepto los términos y condiciones y la política de privacidad de AlkiLix. *</span>
+          </label>
+          <button type="submit" class="button full-width">Crear mi cuenta →</button>
+        </form>
+
+        <p class="auth-switch-line">¿Ya formas parte de AlkiLix? <a href="#login" class="teal-link">Iniciar sesión</a>
+        </p>
+        <p class="auth-safe-note"><img class="icon" src="assets/icons/shield-check.svg" alt=""> Tus datos están seguros.
+          Nunca los compartimos sin permiso.</p>
+      </div>
+
+      <footer class="auth-mini-footer">© 2026 AlkiLix · Privacidad · Términos y condiciones</footer>
+    </section>
+  </div>
+
+  <!-- =========================================================================
+       ESQUELETO DEL ÁREA PRIVADA (Página 5: Cliente y Páginas 6–7: Administración)
+       ========================================================================= -->
+  <div class="workspace" id="workspace-layout" hidden>
+    <!-- Barra lateral -->
+    <aside class="sidebar" id="sidebar">
+      <a href="#home" class="brand" id="sidebar-brand" aria-label="AlkiLix, ir al inicio">
+        <img class="brand-logo" src="logo/logoA.svg" alt="AlkiLix">
+      </a>
+
+      <div>
+        <span class="role-pill" id="sidebar-role-pill">ÁREA DE CLIENTE</span>
+
+        <!-- Navegación de Cliente (Página 5) -->
+        <nav class="sidebar-nav" id="sidebar-nav-client" aria-label="Menú de cliente">
+          <a href="#client" data-nav="client" class="active"><img class="icon" src="assets/icons/squares-four.svg"
+              alt="">Mi panel</a>
+          <a href="#clientRequests" data-nav="clientRequests"><img class="icon" src="assets/icons/envelope.svg"
+              alt="">Mis solicitudes</a>
+          <a href="#clientSaved" data-nav="clientSaved"><span>♡</span>Guardadas</a>
+          <a href="#clientRental" data-nav="clientRental"><span></span>Mi alquiler</a>
+          <a href="#clientProfile" data-nav="clientProfile"><img class="icon" src="assets/icons/users.svg" alt="">Mi
+            perfil</a>
+        </nav>
+
+        <!-- Navegación de Administración (Páginas 6 y 7 + CU-01..CU-15) -->
+        <nav class="sidebar-nav" id="sidebar-nav-admin" aria-label="Menú de administración" hidden>
+          <a href="#admin" data-nav="admin"><img class="icon" src="assets/icons/squares-four.svg" alt="">Resumen</a>
+          <a href="#rooms" data-nav="rooms" class="active"><img class="icon" src="assets/icons/bed.svg"
+              alt="">Habitaciones</a>
+          <a href="#requests" data-nav="requests"><img class="icon" src="assets/icons/envelope.svg" alt="">Solicitudes
+            <span class="nav-count" id="admin-new-req-badge">0</span></a>
+          <a href="#tenants" data-nav="tenants"><img class="icon" src="assets/icons/users.svg" alt="">Inquilinos / Clientes</a>
+          <a href="#rentals" data-nav="rentals"><img class="icon" src="assets/icons/calendar-blank.svg" alt="">Alquileres</a>
+          <a href="#payments" data-nav="payments"><img class="icon" src="assets/icons/check-circle.svg" alt="">Pagos y Comprobantes</a>
+          <a href="#observations" data-nav="observations"><img class="icon" src="assets/icons/wrench.svg" alt="">Observaciones y Faltas</a>
+          <a href="#reports" data-nav="reports"><img class="icon" src="assets/icons/magnifying-glass.svg" alt="">Reportes y Búsqueda</a>
+          <a href="#settings" data-nav="settings"><img class="icon" src="assets/icons/gear-six.svg"
+              alt="">Propietario / Ajustes</a>
+        </nav>
+      </div>
+
+      <!-- Tarjeta de ayuda lateral -->
+      <div class="sidebar-help-card" id="sidebar-help-card">
+        <strong id="sidebar-help-title">¿Te echamos una mano?</strong>
+        <p id="sidebar-help-text">Tel: <a href="tel:+51999000000" style="text-decoration:underline">+51 999 000 000</a></p>
+        <div class="social-links-row" style="margin:8px 0">
+          <a href="https://www.tiktok.com/" data-social="tiktok" target="_blank" rel="noopener noreferrer" class="social-pill" aria-label="TikTok de AlkiLix">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z"/></svg>
+            <span>TikTok</span>
+          </a>
+          <a href="https://www.facebook.com/" data-social="facebook" target="_blank" rel="noopener noreferrer" class="social-pill" aria-label="Facebook de AlkiLix">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22 12a10 10 0 1 0-11.56 9.88v-6.99H7.9V12h2.54V9.8c0-2.5 1.49-3.89 3.77-3.89 1.09 0 2.24.2 2.24.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.56V12h2.78l-.44 2.89h-2.34v6.99A10 10 0 0 0 22 12z"/></svg>
+            <span>Facebook</span>
+          </a>
+        </div>
+        <a href="#home" data-command="help-toast">Enviar mensaje ↗</a>
+      </div>
+
+      <button type="button" class="sidebar-logout" data-command="logout">
+        <img class="icon" src="assets/icons/sign-out.svg" alt="">
+        <span>Cerrar sesión</span>
+      </button>
+    </aside>
+
+    <!-- Cuerpo del área de trabajo -->
+    <div class="workspace-body">
+      <header class="workspace-header">
+        <button class="icon-button mobile-menu" type="button" data-command="menu" aria-label="Abrir menú">
+          <img class="icon" src="assets/icons/list.svg" alt="">
+        </button>
+        <span class="breadcrumb" id="workspace-breadcrumb">Mi espacio / Inicio</span>
+        <div class="workspace-top-actions" style="position:relative">
+          <a href="#home" class="catalog-top-link">Ver catálogo ↗</a>
+          <button type="button" class="icon-bell" id="workspace-bell-btn" data-command="bell-toast" aria-label="Notificaciones">
+            <img class="icon" src="assets/icons/bell.svg" alt="">
+            <span class="bell-badge" id="bell-count-badge" hidden>0</span>
+          </button>
+          <div class="notif-popover" id="notif-popover" hidden></div>
+          <div class="user-chip" id="workspace-user-chip" data-command="open-user-settings" role="button" tabindex="0"
+            style="cursor:pointer">
+            <span class="avatar" id="workspace-avatar">VR</span>
+            <div>
+              <strong id="workspace-user-name">Vidman Roque</strong>
+              <small id="workspace-user-role">Cliente</small>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main class="workspace-main" id="workspace-main" tabindex="-1">
+
+        <!-- .................... PÁGINA 5 DE FIGMA: PANEL DE CLIENTE .................... -->
+        <div id="view-client" class="fade-in">
+          <div class="ws-page-head">
+            <div>
+              <h1 id="client-welcome-title">Hola, Vidman. Este es tu espacio.</h1>
+              <p>Tu hogar actual y tus próximos pasos, siempre a mano.</p>
+            </div>
+            <a href="#home" class="button">Explorar habitaciones ↗</a>
+          </div>
+
+          <!-- Notificaciones de faltas o incumplimientos (CU-09) -->
+          <div id="client-incidents-alert" hidden></div>
+
+          <!-- 3 Tarjetas de resumen -->
+          <div class="kpi-grid-3">
+            <article class="kpi-card">
+              <div class="kpi-top"><span>Solicitudes en curso</span><img class="icon" src="assets/icons/envelope.svg"
+                  alt=""></div>
+              <strong id="client-kpi-requests">2</strong>
+              <small>1 visita programada · 1 en revisión</small>
+            </article>
+            <article class="kpi-card">
+              <div class="kpi-top"><span>Habitaciones guardadas</span><span>♡</span></div>
+              <strong id="client-kpi-saved">2</strong>
+              <small id="client-kpi-saved-names">Olivo y Estudio · ambas disponibles</small>
+            </article>
+            <article class="kpi-card">
+              <div class="kpi-top"><span>Mi alquiler</span><span></span></div>
+              <strong>Activo</strong>
+              <small>Habitación Patio · hasta el 30 nov</small>
+            </article>
+          </div>
+
+          <!-- Las visitas confirmadas ahora llegan directamente a la campana de Notificaciones -->
+
+          <!-- Tabla Mis solicitudes -->
+          <section class="ws-card">
+            <div class="ws-card-head">
+              <h2>Mis solicitudes</h2>
+              <span class="muted-count" id="client-requests-total">3 solicitudes en total</span>
+            </div>
+            <div class="table-wrap">
+              <table class="figma-table">
+                <thead>
+                  <tr>
+                    <th>HABITACIÓN</th>
+                    <th>ESTADO DE LA SOLICITUD</th>
+                    <th>PRÓXIMO PASO</th>
+                    <th>DETALLE</th>
+                  </tr>
+                </thead>
+                <tbody id="client-requests-tbody">
+                  <tr>
+                    <td>
+                      <div class="cell-room">
+                        <img src="assets/room-5.jpg" alt="Olivo">
+                        <div>
+                          <strong>Olivo · S/ 520/mes</strong>
+                          <small>Enviada el 04 nov 2026</small>
+                        </div>
+                      </div>
+                    </td>
+                    <td><span class="badge available">Visita programada</span></td>
+                    <td>10 nov · 17:00 h</td>
+                    <td><a href="#room?room=101" class="table-link">Ver visita ↗</a></td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <div class="cell-room">
+                        <img src="assets/room-6.jpg" alt="Jacaranda">
+                        <div>
+                          <strong>Jacaranda · S/ 480/mes</strong>
+                          <small>Enviada el 03 nov 2026</small>
+                        </div>
+                      </div>
+                    </td>
+                    <td><span class="badge reserved">En revisión</span></td>
+                    <td>Te contactaremos en 24–48 h</td>
+                    <td><a href="#room?room=102" class="table-link">Ver solicitud ↗</a></td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <div class="cell-room">
+                        <img src="assets/room-3.jpg" alt="Terraza">
+                        <div>
+                          <strong>Terraza · S/ 590/mes</strong>
+                          <small>Enviada el 28 oct 2026</small>
+                        </div>
+                      </div>
+                    </td>
+                    <td><span class="badge occupied">Cerrada</span></td>
+                    <td>Habitación reservada</td>
+                    <td><a href="#room?room=201" class="table-link">Ver detalle ↗</a></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- Fila inferior: Mi alquiler actual + Tus guardadas -->
+          <div class="client-bottom-grid">
+            <section class="ws-card">
+              <div class="ws-card-head">
+                <h2>Mi alquiler actual</h2>
+                <span class="badge available">Alquiler activo</span>
+              </div>
+              <div class="rental-summary-box">
+                <img src="assets/room-2.jpg" alt="Habitación Patio">
+                <div>
+                  <h3>Patio · Hab. 103</h3>
+                  <p class="muted-line">Av. Sesquicentenario, Puno</p>
+                  <div class="rental-price"><strong>S/ 450</strong> <span>/mes</span></div>
+                  <small class="muted-line">01 sep 2026 — 30 nov 2026</small>
+                </div>
+              </div>
+              <p class="paid-status-line">
+                <img class="icon" src="assets/icons/check-circle.svg" alt="">
+                <span>Noviembre pagado · Recibido el 1 nov</span>
+              </p>
+              <div class="actions">
+                <a href="#room?room=103" class="button secondary small">Ver habitación</a>
+                <button type="button" class="button secondary small" data-command="contact-toast">Contactar con
+                  AlkiLix</button>
+              </div>
+            </section>
+
+            <section class="ws-card">
+              <div class="ws-card-head">
+                <h2>Tus guardadas</h2>
+                <span class="muted-count" id="client-saved-count">2 habitaciones</span>
+              </div>
+              <div class="saved-list" id="client-saved-list">
+                <article class="saved-item">
+                  <img src="assets/room-5.jpg" alt="Olivo">
+                  <div>
+                    <strong>Olivo · Av. Floral</strong>
+                    <div class="saved-price-row"><span>S/ 520/mes</span> <span class="badge available">Disponible</span>
+                    </div>
+                    <a href="#room?room=101" class="table-link">Ver habitación ↗</a>
+                  </div>
+                  <button type="button" class="icon-heart" data-command="toggle-fav" data-id="101">♥</button>
+                </article>
+                <article class="saved-item">
+                  <img src="assets/room-1.jpg" alt="Estudio">
+                  <div>
+                    <strong>Estudio · Barrio San José</strong>
+                    <div class="saved-price-row"><span>S/ 620/mes</span> <span class="badge available">Disponible</span>
+                    </div>
+                    <a href="#room?room=202" class="table-link">Ver habitación ↗</a>
+                  </div>
+                  <button type="button" class="icon-heart" data-command="toggle-fav" data-id="202">♥</button>
+                </article>
+              </div>
+            </section>
+          </div>
+
+          <div class="ws-support-foot client-contact-strip">
+            <span><strong>Contacto AlkiLix:</strong> <a href="tel:+51999000000" class="teal-link">+51 999 000 000</a> · <a href="#client" data-command="contact-toast" class="teal-link">vidman.roque@alkilix.com</a></span>
+            <div class="social-links-row">
+              <a href="https://www.tiktok.com/" data-social="tiktok" target="_blank" rel="noopener noreferrer" class="social-pill">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z"/></svg>
+                <span>TikTok</span>
+              </a>
+              <a href="https://www.facebook.com/" data-social="facebook" target="_blank" rel="noopener noreferrer" class="social-pill">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22 12a10 10 0 1 0-11.56 9.88v-6.99H7.9V12h2.54V9.8c0-2.5 1.49-3.89 3.77-3.89 1.09 0 2.24.2 2.24.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.56V12h2.78l-.44 2.89h-2.34v6.99A10 10 0 0 0 22 12z"/></svg>
+                <span>Facebook</span>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- .................... PÁGINA 6 DE FIGMA: ADMINISTRACIÓN HABITACIONES .................... -->
+        <div id="view-admin-rooms" class="fade-in" hidden>
+          <div class="ws-page-head">
+            <div>
+              <h1>Cada espacio, bajo control.</h1>
+              <p>Resumen de actividad · Viernes, 6 de noviembre de 2026</p>
+            </div>
+            <button type="button" class="button" data-command="open-room-modal">Añadir habitación +</button>
+          </div>
+
+          <!-- 4 KPIs de Administración -->
+          <div class="kpi-grid-4">
+            <article class="kpi-card">
+              <div class="kpi-top"><span>Habitaciones</span><img class="icon" src="assets/icons/bed.svg" alt=""></div>
+              <strong id="admin-kpi-total">6</strong>
+              <small>Zonas cerca a la UNA Puno</small>
+            </article>
+            <article class="kpi-card">
+              <div class="kpi-top"><span>Disponibles</span><img class="icon" src="assets/icons/house.svg" alt=""></div>
+              <strong id="admin-kpi-available">3</strong>
+              <small>Listas para recibir solicitudes</small>
+            </article>
+            <article class="kpi-card">
+              <div class="kpi-top"><span>Ocupación actual</span><span></span></div>
+              <strong id="admin-kpi-occupancy">17 %</strong>
+              <small id="admin-kpi-occ-detail">1 ocupada · 1 reservada</small>
+            </article>
+            <article class="kpi-card">
+              <div class="kpi-top"><span>Solicitudes activas</span><img class="icon" src="assets/icons/envelope.svg"
+                  alt=""></div>
+              <strong id="admin-kpi-requests">7</strong>
+              <small>3 nuevas por revisar</small>
+            </article>
+          </div>
+
+          <!-- 2 Banners de aviso -->
+          <div class="admin-alerts-row">
+            <div class="admin-alert mint">
+              <img class="icon" src="assets/icons/envelope.svg" alt="">
+              <div>
+                <strong>Hay 3 nuevas solicitudes esperando respuesta</strong>
+                <small>La más reciente llegó hoy a las 09:42 h.</small>
+              </div>
+              <a href="#requests" class="table-link">Revisar ↗</a>
+            </div>
+            <div class="admin-alert amber">
+              <img class="icon" src="assets/icons/wrench.svg" alt="">
+              <div>
+                <strong>Balcón · mantenimiento</strong>
+                <small>Revisión de ventana · prevista 12 nov</small>
+              </div>
+            </div>
+          </div>
+
+          <!-- Panel de gestión de Habitaciones -->
+          <section class="ws-card">
+            <div class="ws-card-head">
+              <div>
+                <h2>Habitaciones</h2>
+                <p class="card-sub">Gestiona precios y disponibilidad. Los cambios se reflejan en el catálogo.</p>
+              </div>
+              <button type="button" class="button secondary small" data-command="export-rooms">
+                <span>Exportar listado</span>
+                <img class="icon" src="assets/icons/download-simple.svg" alt="">
+              </button>
+            </div>
+
+            <!-- Filtros de tabla -->
+            <div class="admin-filter-grid">
+              <label class="field">
+                <span>Buscar habitación</span>
+                <div class="input-with-icon">
+                  <input type="search" id="admin-room-search" placeholder="Nombre, código o barrio">
+                  <img class="icon" src="assets/icons/magnifying-glass.svg" alt="">
+                </div>
+              </label>
+              <label class="field">
+                <span>Disponibilidad</span>
+                <select id="admin-room-status">
+                  <option value="">Todos los estados</option>
+                  <option value="Disponible">Disponible</option>
+                  <option value="Reservada">Reservada</option>
+                  <option value="Ocupada">Ocupada</option>
+                  <option value="En mantenimiento">En mantenimiento</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Barrio</span>
+                <select id="admin-room-hood">
+                  <option value="">Todos los barrios</option>
+                  <option value="Av. Floral">Av. Floral</option>
+                  <option value="Av. Sesquicentenario">Av. Sesquicentenario</option>
+                  <option value="Barrio San José">Barrio San José</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="table-wrap">
+              <table class="figma-table">
+                <thead>
+                  <tr>
+                    <th>HABITACIÓN / UBICACIÓN</th>
+                    <th>PRECIO / MES</th>
+                    <th>DISPONIBILIDAD</th>
+                    <th>ENTRADA / PREVISIÓN</th>
+                    <th>GESTIÓN</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-rooms-tbody"></tbody>
+              </table>
+            </div>
+
+            <div class="table-footer-meta">
+              <span id="admin-rooms-count">Mostrando 6 de 6 habitaciones</span>
+              <span>Actualizado hoy, 10:15 h</span>
+            </div>
+          </section>
+
+          <!-- Fila inferior de inventario -->
+          <div class="client-bottom-grid">
+            <section class="ws-card">
+              <h3>Una mirada al inventario</h3>
+              <div class="inventory-bar">
+                <i class="seg-available" style="flex:3"></i>
+                <i class="seg-reserved" style="flex:1"></i>
+                <i class="seg-occupied" style="flex:1"></i>
+                <i class="seg-maintenance" style="flex:1"></i>
+              </div>
+              <small class="muted-line" id="admin-inventory-summary">3 disponibles · 1 reservada · 1 ocupada · 1 en
+                mantenimiento</small>
+            </section>
+            <section class="ws-card mint-soft">
+              <h3>Seguimiento de alquileres</h3>
+              <p class="muted-line">Control de ocupación y disponibilidad en tiempo real</p>
+              <a href="#rentals" class="table-link">Gestionar alquileres y períodos de pago ↗</a>
+            </section>
+          </div>
+        </div>
+
+        <!-- .................... PÁGINA 7 DE FIGMA: ADMINISTRACIÓN SOLICITUDES .................... -->
+        <div id="view-admin-requests" class="fade-in" hidden>
+          <div class="ws-page-head">
+            <div>
+              <h1>Detrás de cada solicitud, una persona.</h1>
+              <p>Organiza los contactos, coordina visitas y acompaña cada nuevo comienzo.</p>
+            </div>
+            <button type="button" class="button secondary" data-command="export-requests">
+              <span>Exportar</span>
+              <img class="icon" src="assets/icons/download-simple.svg" alt="">
+            </button>
+          </div>
+
+          <!-- 6 Píldoras de conteo -->
+          <div class="req-counter-grid" id="admin-req-counters">
+            <div class="counter-pill"><strong>8</strong><span>En total</span></div>
+            <div class="counter-pill"><strong>3</strong><span>Nuevas</span></div>
+            <div class="counter-pill"><strong>2</strong><span>En revisión</span></div>
+            <div class="counter-pill"><strong>1</strong><span>Visita programada</span></div>
+            <div class="counter-pill"><strong>1</strong><span>Aprobada</span></div>
+            <div class="counter-pill"><strong>1</strong><span>Cerrada</span></div>
+          </div>
+
+          <!-- Layout de 2 columnas: Tabla de solicitudes + Inspector de solicitud -->
+          <div class="requests-master-detail">
+            <section class="ws-card">
+              <div class="ws-card-head">
+                <h2>Solicitudes recibidas</h2>
+                <span class="muted-count">Más recientes</span>
+              </div>
+
+              <div class="admin-filter-2">
+                <label class="field">
+                  <span>Buscar interesado</span>
+                  <div class="input-with-icon">
+                    <input type="search" id="admin-req-search" placeholder="Nombre o correo electrónico">
+                    <img class="icon" src="assets/icons/magnifying-glass.svg" alt="">
+                  </div>
+                </label>
+                <label class="field">
+                  <span>Estado</span>
+                  <select id="admin-req-status">
+                    <option value="">Todos</option>
+                    <option value="Nueva">Nueva</option>
+                    <option value="En revisión">En revisión</option>
+                    <option value="Visita programada">Visita programada</option>
+                    <option value="Aprobada">Aprobada</option>
+                    <option value="Cerrada">Cerrada</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="table-wrap">
+                <table class="figma-table selectable-rows">
+                  <thead>
+                    <tr>
+                      <th>ATENDIDA</th>
+                      <th>INTERESADO</th>
+                      <th>HABITACIÓN</th>
+                      <th>SEGUIMIENTO</th>
+                      <th>RECIBIDA</th>
+                    </tr>
+                  </thead>
+                  <tbody id="admin-requests-tbody"></tbody>
+                </table>
+              </div>
+
+              <div class="table-footer-meta">
+                <span id="admin-requests-footer-count">8 de 8 solicitudes</span>
+                <span>← Página 1 de 1 →</span>
+              </div>
+
+              <div class="info-banner-subtle">
+                <span class="info-dot">i</span>
+                <span>El estado de seguimiento y la disponibilidad de la habitación se gestionan por separado.</span>
+              </div>
+            </section>
+
+            <!-- Inspector lateral de la solicitud seleccionada (ALK-026 por defecto) -->
+            <aside class="ws-card request-inspector" id="request-inspector">
+              <div class="inspector-top">
+                <span class="eyebrow" id="insp-code">SOLICITUD · ALK-026</span>
+                <span>•••</span>
+              </div>
+              <h2 id="insp-name">Lucía Martínez</h2>
+              <div id="insp-badge-wrap"><span class="badge available">Visita programada</span></div>
+              <div class="insp-contact">
+                <a href="mailto:lucia.martinez@correo.es" id="insp-email" class="teal-link">lucia.martinez@correo.es</a>
+                <span id="insp-phone">+34 612 345 678</span>
+              </div>
+
+              <div class="insp-room-box">
+                <img id="insp-room-img" src="assets/room-5.jpg" alt="Habitación Olivo">
+                <div>
+                  <strong id="insp-room-title">Olivo · 101</strong>
+                  <p id="insp-room-price">S/ 520/mes · Disponible</p>
+                  <small id="insp-room-hood">Av. Floral, Puno</small>
+                </div>
+              </div>
+
+              <div class="insp-dates-grid">
+                <div>
+                  <span class="muted-label">Entrada prevista</span>
+                  <strong id="insp-entry">01 dic 2026</strong>
+                </div>
+                <div>
+                  <span class="muted-label">Estancia deseada</span>
+                  <strong id="insp-stay">6 meses</strong>
+                </div>
+              </div>
+
+              <div class="insp-about">
+                <strong id="insp-about-title">Sobre Lucía</strong>
+                <p id="insp-about-text">«Soy diseñadora gráfica y trabajo cerca de Av. Floral. Busco una habitación
+                  tranquila, luminosa y con buena conexión de metro.»</p>
+              </div>
+
+              <div class="insp-visit-box" id="insp-visit-box">
+                <strong>Visita confirmada</strong>
+                <p id="insp-visit-date">10 nov 2026 · 17:00 h</p>
+                <small>Responsable: Ana Martín</small>
+              </div>
+
+              <form data-form="update-request-status" class="insp-form">
+                <input type="hidden" name="requestId" id="insp-req-id" value="ALK-026">
+                <label class="checkbox-inline" style="padding:8px 10px;border-radius:8px;background:var(--mint-soft);border:1px solid var(--line);margin-bottom:4px">
+                  <input type="checkbox" id="insp-attended-checkbox">
+                  <span id="insp-attended-label">Marcar como atendida</span>
+                </label>
+                <label class="field">
+                  <span>Actualizar seguimiento</span>
+                  <select name="status" id="insp-status-select">
+                    <option value="Nueva">Nueva</option>
+                    <option value="En revisión">En revisión</option>
+                    <option value="Visita programada" selected>Visita programada</option>
+                    <option value="Aprobada">Aprobada</option>
+                    <option value="Cerrada">Cerrada</option>
+                  </select>
+                </label>
+                <div class="field-row-2">
+                  <label class="field">
+                    <span>Fecha de visita</span>
+                    <input type="date" name="visitDay" id="insp-visit-date-input">
+                  </label>
+                  <label class="field">
+                    <span>Hora de visita</span>
+                    <input type="time" name="visitTime" id="insp-visit-time-input" value="17:00">
+                  </label>
+                </div>
+                <label class="field">
+                  <span>Respuesta del administrador (visible al cliente)</span>
+                  <textarea name="adminReply" id="insp-admin-reply" rows="2" placeholder="Ej. Te esperamos en Av. Floral para mostrarte la habitación..."></textarea>
+                </label>
+                <button type="submit" class="button full-width">Guardar seguimiento y visita</button>
+                <button type="button" class="button secondary full-width" data-command="contact-applicant">
+                  <span id="insp-contact-btn">Enviar info de habitación y visita</span>
+                  <img class="icon" src="assets/icons/envelope.svg" alt="">
+                </button>
+              </form>
+
+              <div class="insp-activity">
+                <h4>Última actividad</h4>
+                <ul id="insp-activity-list">
+                  <li>05 nov · 11:30 — Ana confirmó la visita.</li>
+                  <li>04 nov · 16:10 — Solicitud en revisión.</li>
+                  <li>04 nov · 09:25 — Solicitud recibida.</li>
+                </ul>
+              </div>
+            </aside>
+          </div>
+        </div>
+
+        <!-- Contenedor para sub-vistas adicionales del área privada -->
+        <div id="view-workspace-extra" class="fade-in" hidden></div>
+      </main>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL PARA AÑADIR / EDITAR HABITACIÓN (Desde Administración)
+       ========================================================================= -->
+  <dialog id="room-modal" class="app-modal">
+    <form data-form="save-room" class="modal-form">
+      <div class="ws-card-head">
+        <h2 id="room-modal-title">Añadir habitación</h2>
+        <button type="button" class="icon-button" data-command="close-room-modal">×</button>
+      </div>
+      <div class="field-row-2">
+        <label class="field">
+          <span>Código *</span>
+          <input type="text" name="id" id="modal-room-id" placeholder="204" required>
+        </label>
+        <label class="field">
+          <span>Nombre *</span>
+          <input type="text" name="name" id="modal-room-name" placeholder="Lavanda" required>
+        </label>
+      </div>
+      <div class="field-row-2">
+        <label class="field">
+          <span>Barrio *</span>
+          <select name="neighborhood" id="modal-room-hood">
+            <option value="Av. Floral">Av. Floral</option>
+            <option value="Av. Sesquicentenario">Av. Sesquicentenario</option>
+            <option value="Barrio San José">Barrio San José</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Precio mensual (S/) *</span>
+          <input type="number" name="price" id="modal-room-price" value="540" required>
+        </label>
+      </div>
+      <div class="field-row-2">
+        <label class="field">
+          <span>Superficie (m²) *</span>
+          <input type="number" name="size" id="modal-room-size" value="16" required>
+        </label>
+        <label class="field">
+          <span>Disponibilidad *</span>
+          <select name="status" id="modal-room-status">
+            <option value="Disponible">Disponible</option>
+            <option value="Reservada">Reservada</option>
+            <option value="Ocupada">Ocupada</option>
+            <option value="En mantenimiento">En mantenimiento</option>
+          </select>
+        </label>
+      </div>
+      <label class="field">
+        <span>Entrada / previsión</span>
+        <input type="text" name="entry" id="modal-room-entry" value="01 dic 2026">
+      </label>
+      <div class="field">
+        <span>Imagen de la habitación</span>
+        <input type="hidden" name="image" id="modal-room-image" value="room-5">
+        <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px;border:1px dashed var(--line);border-radius:10px;background:var(--mint-soft)">
+          <img id="modal-room-image-preview" src="assets/room-5.jpg" alt="Vista previa" style="width:92px;height:66px;object-fit:cover;border-radius:8px;border:1px solid var(--line)">
+          <div style="flex:1;min-width:180px;display:flex;flex-direction:column;gap:6px">
+            <input type="file" id="modal-room-image-file" accept="image/png,image/jpeg,image/webp,image/gif" style="font-size:12px">
+            <select id="modal-room-image-preset" aria-label="O elegir imagen predeterminada" style="font-size:12px">
+              <option value="room-5">Galería: Habitación Olivo</option>
+              <option value="room-6">Galería: Habitación Jacaranda</option>
+              <option value="room-1">Galería: Habitación Estudio</option>
+              <option value="room-2">Galería: Habitación Patio</option>
+              <option value="room-3">Galería: Habitación Terraza</option>
+              <option value="room-4">Galería: Habitación Balcón</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="actions">
+        <button type="submit" class="button">Guardar habitación</button>
+        <button type="button" class="button secondary" data-command="close-room-modal">Cancelar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- =========================================================================
+       PIE DE PÁGINA PÚBLICO (Páginas 1 y 2 de Figma)
+       ========================================================================= -->
+  <footer class="site-footer" id="public-footer">
+    <div class="container footer-bar">
+      <a href="#home" class="brand light" aria-label="AlkiLix, ir al inicio">
+        <img class="brand-logo" src="logo/logoA.svg" alt="AlkiLix">
+      </a>
+      <div style="display:flex;flex-direction:column;gap:6px;align-items:center">
+        <p class="footer-copy">© 2026 AlkiLix · Contacto: <a href="tel:+51999000000" style="color:#E4A104;font-weight:600">+51 999 000 000</a></p>
+        <div class="social-links-row">
+          <a href="https://www.tiktok.com/" data-social="tiktok" target="_blank" rel="noopener noreferrer" class="social-pill dark">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z"/></svg>
+            <span>TikTok</span>
+          </a>
+          <a href="https://www.facebook.com/" data-social="facebook" target="_blank" rel="noopener noreferrer" class="social-pill dark">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22 12a10 10 0 1 0-11.56 9.88v-6.99H7.9V12h2.54V9.8c0-2.5 1.49-3.89 3.77-3.89 1.09 0 2.24.2 2.24.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.56V12h2.78l-.44 2.89h-2.34v6.99A10 10 0 0 0 22 12z"/></svg>
+            <span>Facebook</span>
+          </a>
+        </div>
+      </div>
+      <div class="footer-actions">
+        <a href="#home" data-command="help-toast">Ayuda</a>
+        <a href="#home" data-command="privacy-toast">Privacidad</a>
+        <a href="#home" data-command="terms-toast">Términos y condiciones</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- =========================================================================
+       MODAL DE CONTACTO (TELÉFONO Y ENVÍO DE MENSAJE POR CORREO)
+       ========================================================================= -->
+  <dialog id="contact-modal" class="app-modal">
+    <form data-form="send-contact-email" class="modal-form">
+      <div class="ws-card-head">
+        <h2 id="contact-modal-title">Contactar</h2>
+        <button type="button" class="icon-button" data-command="close-contact-modal">×</button>
+      </div>
+      <div style="background:var(--mint-soft);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;margin-bottom:4px">
+        <div><strong>Teléfono:</strong> <a id="contact-modal-phone" href="tel:" class="teal-link">—</a></div>
+        <div><strong>Correo:</strong> <a id="contact-modal-email-link" href="mailto:" class="teal-link">—</a></div>
+      </div>
+      <input type="hidden" name="requestId" id="contact-modal-req-id" value="">
+      <label class="field">
+        <span>Para (correo electrónico) *</span>
+        <input type="email" name="to" id="contact-modal-to" required readonly>
+      </label>
+      <label class="field">
+        <span>Asunto *</span>
+        <input type="text" name="subject" id="contact-modal-subject" required>
+      </label>
+      <label class="field">
+        <span>Mensaje *</span>
+        <textarea name="body" id="contact-modal-body" rows="4" placeholder="Escribe el mensaje que deseas enviar por correo..." required></textarea>
+      </label>
+      <div class="actions">
+        <button type="submit" class="button">Enviar mensaje por correo ↗</button>
+        <button type="button" class="button secondary" data-command="close-contact-modal">Cerrar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- =========================================================================
+       MODAL DE DETALLE DE SOLICITUD (CLIENTE: HABITACIÓN, VISITA, RESPUESTA Y MENSAJE)
+       ========================================================================= -->
+  <dialog id="request-detail-modal" class="app-modal">
+    <div id="request-detail-modal-body" class="modal-form"></div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <noscript>Activa JavaScript para navegar por AlkiLix.</noscript>
+</body>
+
+</html>

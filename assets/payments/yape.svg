@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="116" height="40" viewBox="0 0 116 40">
+  <rect width="116" height="40" rx="10" fill="#742384"/>
+  <circle cx="28" cy="20" r="10.5" fill="#00D2B8"/>
+  <path d="M24 16l4 5 4-5M28 21v5" stroke="#742384" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <text x="46" y="25.5" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="16" font-weight="800" fill="#FFFFFF">yape</text>
+</svg>

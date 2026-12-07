@@ -1,0 +1,1530 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""
+Backend principal del Sistema AlquiLix conectado a MySQL (phpMyAdmin · base de datos: alkilix).
+Implementa los 15 Casos de Uso (CU-01 a CU-15) de la ERS y las 16 Clases del Documento de Diseño
+en una arquitectura de 3 capas (Presentación, Lógica de Negocio y Acceso a Datos).
+"""
+import base64
+import json
+import os
+import smtplib
+import subprocess
+import time
+from datetime import date, datetime
+from email.message import EmailMessage
+from flask import Flask, jsonify, redirect, request, send_from_directory
+import pymysql
+import pymysql.cursors
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+TEMPLATE_DIR = os.path.join(BASE_DIR, "templete")
+
+DB_CONFIG = {
+    "host": os.environ.get("DB_HOST", "127.0.0.1"),
+    "port": int(os.environ.get("DB_PORT", 3306)),
+    "user": os.environ.get("DB_USER", "root"),
+    "password": os.environ.get("DB_PASSWORD", ""),
+    "database": os.environ.get("DB_NAME", "alkilix"),
+    "charset": "utf8mb4",
+    "cursorclass": pymysql.cursors.DictCursor,
+    "autocommit": True,
+}
+
+app = Flask(__name__, static_folder=None)
+
+
+def get_connection(include_db: bool = True):
+    cfg = dict(DB_CONFIG)
+    if not include_db:
+        cfg.pop("database", None)
+    try:
+        return pymysql.connect(**cfg)
+    except pymysql.err.OperationalError:
+        xampp_mysqld = r"C:\xampp\mysql\bin\mysqld.exe"
+        if os.path.exists(xampp_mysqld):
+            subprocess.Popen(
+                [xampp_mysqld],
+                creationflags=getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                close_fds=True,
+            )
+            time.sleep(2.5)
+        return pymysql.connect(**cfg)
+
+
+SEED_DATA = {
+    "propietario": {
+        "codigo_propietario": 1,
+        "nombres": "Vidman Roque",
+        "dni": "73623200",
+        "telefono": "999000000",
+        "correo": "vidman.roque@alkilix.com",
+    },
+    "users": [
+        {
+            "id": "u-vidman-client",
+            "username": "vidman.roque",
+            "name": "Vidman Roque",
+            "initials": "VR",
+            "email": "vidman.roque@alkilix.com",
+            "phone": "999000001",
+            "password": "libre",
+            "role": "client",
+            "status": "Activo",
+            "roomId": None,
+        },
+        {
+            "id": "u-vidman-admin",
+            "username": "vidman.admin",
+            "name": "Vidman Roque",
+            "initials": "VR",
+            "email": "admin@alkilix.com",
+            "phone": "999000000",
+            "password": "libre",
+            "role": "admin",
+            "status": "Activo",
+            "roomId": None,
+        },
+    ],
+    "tenants": [
+        {
+            "codigo_inquilino": 1,
+            "nombres": "Vidman Roque",
+            "dni": "73623201",
+            "telefono": "999000001",
+            "correo": "vidman.roque@alkilix.com",
+            "habitacion_numero": None,
+        }
+    ],
+    "rooms": [
+        {
+            "id": "101",
+            "name": "Olivo",
+            "headline": "Olivo, luz para tu día a día",
+            "neighborhood": "Av. Floral",
+            "city": "Puno",
+            "address": "Av. Floral, cerca a la UNA Puno · Puno · Habitación 101",
+            "price": 520.00,
+            "size": 16,
+            "bed": "Cama doble",
+            "orientation": "Exterior",
+            "status": "Disponible",
+            "entry": "Inmediata",
+            "entryFull": "Entrada inmediata disponible",
+            "image": "room-5",
+            "saved": 0,
+            "metro": "A 3 min a pie de la puerta principal de la UNA Puno",
+            "description1": "Una habitación exterior, tranquila y llena de luz en Av. Floral, cerca de la UNA Puno. Cuenta con cama doble, armario amplio y un escritorio junto a la ventana: el rincón perfecto para estudiar o trabajar.",
+            "description2": "Compartirás un piso cuidado con otras personas, cocina equipada y un salón donde desconectar. A 3 minutos a pie de la UNA Puno, cerca de comedores, librerías y movilidad urbana.",
+        },
+        {
+            "id": "102",
+            "name": "Jacaranda",
+            "headline": "Jacaranda, calma y calidez",
+            "neighborhood": "Av. Sesquicentenario",
+            "city": "Puno",
+            "address": "Av. Sesquicentenario, frente a la UNA Puno · Puno · Habitación 102",
+            "price": 480.00,
+            "size": 14,
+            "bed": "Cama doble",
+            "orientation": "Exterior",
+            "status": "Disponible",
+            "entry": "Inmediata",
+            "entryFull": "Entrada inmediata disponible",
+            "image": "room-6",
+            "saved": 0,
+            "metro": "A 2 min a pie de la Ciudad Universitaria UNA Puno",
+            "description1": "Habitación acogedora y luminosa en Av. Sesquicentenario, a pasos de la UNA Puno, diseñada para ofrecer comodidad y concentración desde el primer día.",
+            "description2": "Piso compartido tranquilo con cocina equipada, salón amplio y excelente conexión con zonas universitarias y parques.",
+        },
+    ],
+    "settings": {
+        "name": "AlkiLix",
+        "owner": "Vidman Roque",
+        "dni": "73623200",
+        "address": "Av. Floral · Av. Sesquicentenario · Puno",
+        "phone": "999000000",
+        "email": "vidman.roque@alkilix.com",
+    },
+}
+
+
+def generate_monthly_periods(cur, id_alquiler: int, start_str: str, end_str: str, amount: float):
+    """Composición Posee (ALQUILER 1 ♦ -> 1..* PERÍODO DE PAGO): genera las cuotas mensuales."""
+    MESES = [
+        "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+        "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
+    ]
+    try:
+        start_dt = datetime.strptime(start_str[:10], "%Y-%m-%d").date()
+        end_dt = datetime.strptime(end_str[:10], "%Y-%m-%d").date()
+    except Exception:
+        start_dt = date.today()
+        end_dt = date(start_dt.year, min(12, start_dt.month + 2), start_dt.day)
+
+    year, month = start_dt.year, start_dt.month
+    day = min(start_dt.day, 28)
+    count = 0
+    while count < 24:
+        due = date(year, month, day)
+        if due > end_dt and count > 0:
+            break
+        label = f"{MESES[month - 1]} {year}"
+        cur.execute(
+            """
+            INSERT INTO `periodo_pago` (`id_alquiler`, `periodo`, `fecha_vencimiento`, `monto_periodo`, `estado`)
+            VALUES (%s, %s, %s, %s, 'Pendiente')
+            """,
+            (id_alquiler, label, due.isoformat(), amount),
+        )
+        count += 1
+        month += 1
+        if month > 12:
+            month = 1
+            year += 1
+
+
+def init_db(force_reset: bool = False):
+    """Crea las 13 tablas en la base de datos MySQL 'alkilix'."""
+    conn = get_connection(include_db=False)
+    with conn.cursor() as cur:
+        cur.execute(
+            "CREATE DATABASE IF NOT EXISTS `alkilix` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+        )
+        cur.execute("USE `alkilix`;")
+
+        if force_reset:
+            cur.execute("SET FOREIGN_KEY_CHECKS = 0;")
+            for tbl in [
+                "comprobante_pago",
+                "pago",
+                "periodo_pago",
+                "alquiler",
+                "observacion",
+                "falta_incumplimiento",
+                "reporte",
+                "solicitud_contacto",
+                "inquilino",
+                "habitacion",
+                "usuario",
+                "propietario",
+                "configuracion",
+            ]:
+                cur.execute(f"DROP TABLE IF EXISTS `{tbl}`;")
+            cur.execute("SET FOREIGN_KEY_CHECKS = 1;")
+
+        sql_path = os.path.join(BASE_DIR, "alkilix.sql")
+        if os.path.exists(sql_path):
+            with open(sql_path, "r", encoding="utf-8") as f:
+                sql_script = f.read()
+            for statement in sql_script.split(";"):
+                lines = [ln for ln in statement.splitlines() if ln.strip() and not ln.strip().startswith("--")]
+                stmt = "\n".join(lines).strip()
+                if stmt and not stmt.upper().startswith("INSERT"):
+                    cur.execute(stmt)
+
+        cur.execute("SELECT COUNT(*) AS c FROM `usuario`;")
+        if cur.fetchone()["c"] == 0:
+            seed_database(cur)
+
+        # Garantizar columnas de validación de depósitos y Yape en bases existentes
+        cur.execute("SHOW COLUMNS FROM `pago` LIKE 'banco_deposito';")
+        if not cur.fetchone():
+            cur.execute("ALTER TABLE `pago` ADD COLUMN `banco_deposito` VARCHAR(80) NOT NULL DEFAULT '' AFTER `medio_pago`;")
+        cur.execute("SHOW COLUMNS FROM `pago` LIKE 'estado_validacion';")
+        if not cur.fetchone():
+            cur.execute("ALTER TABLE `pago` ADD COLUMN `estado_validacion` VARCHAR(40) NOT NULL DEFAULT 'Validado' AFTER `numero_operacion`;")
+        cur.execute("SHOW COLUMNS FROM `falta_incumplimiento` LIKE 'leido';")
+        if not cur.fetchone():
+            cur.execute("ALTER TABLE `falta_incumplimiento` ADD COLUMN `leido` TINYINT(1) NOT NULL DEFAULT 0 AFTER `descripcion`;")
+        cur.execute("SHOW COLUMNS FROM `solicitud_contacto` LIKE 'atendida';")
+        if not cur.fetchone():
+            cur.execute("ALTER TABLE `solicitud_contacto` ADD COLUMN `atendida` TINYINT(1) NOT NULL DEFAULT 0 AFTER `fecha_visita`;")
+        cur.execute("SHOW COLUMNS FROM `solicitud_contacto` LIKE 'respuesta_admin';")
+        if not cur.fetchone():
+            cur.execute("ALTER TABLE `solicitud_contacto` ADD COLUMN `respuesta_admin` TEXT AFTER `fecha_visita`;")
+        cur.execute("ALTER TABLE `habitacion` MODIFY COLUMN `imagen` VARCHAR(255) NOT NULL DEFAULT 'room-5';")
+        cur.execute("SHOW COLUMNS FROM `configuracion` LIKE 'gmail_user';")
+        if not cur.fetchone():
+            cur.execute("ALTER TABLE `configuracion` ADD COLUMN `gmail_user` VARCHAR(160) NOT NULL DEFAULT '' AFTER `correo`;")
+        cur.execute("SHOW COLUMNS FROM `configuracion` LIKE 'gmail_app_password';")
+        if not cur.fetchone():
+            cur.execute("ALTER TABLE `configuracion` ADD COLUMN `gmail_app_password` VARCHAR(160) NOT NULL DEFAULT '' AFTER `gmail_user`;")
+        cur.execute("SHOW COLUMNS FROM `configuracion` LIKE 'tiktok_url';")
+        if not cur.fetchone():
+            cur.execute("ALTER TABLE `configuracion` ADD COLUMN `tiktok_url` VARCHAR(255) NOT NULL DEFAULT 'https://www.tiktok.com/' AFTER `gmail_app_password`;")
+        cur.execute("SHOW COLUMNS FROM `configuracion` LIKE 'facebook_url';")
+        if not cur.fetchone():
+            cur.execute("ALTER TABLE `configuracion` ADD COLUMN `facebook_url` VARCHAR(255) NOT NULL DEFAULT 'https://www.facebook.com/' AFTER `tiktok_url`;")
+    conn.close()
+
+
+def seed_database(cur):
+    """Inserta los 2 usuarios de Vidman Roque (Admin y Cliente) y las 2 habitaciones disponibles."""
+    p = SEED_DATA["propietario"]
+    cur.execute(
+        """
+        REPLACE INTO `propietario` (`codigo_propietario`, `nombres`, `dni`, `telefono`, `correo`)
+        VALUES (%s, %s, %s, %s, %s)
+        """,
+        (p["codigo_propietario"], p["nombres"], p["dni"], p["telefono"], p["correo"]),
+    )
+
+    for u in SEED_DATA["users"]:
+        cur.execute(
+            """
+            REPLACE INTO `usuario` (`id_usuario`, `nombre_usuario`, `nombre_completo`, `iniciales`, `correo`, `telefono`, `contrasena`, `rol`, `estado`, `habitacion_id`)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            (
+                u["id"],
+                u["username"],
+                u["name"],
+                u["initials"],
+                u["email"],
+                u["phone"],
+                u["password"],
+                u["role"],
+                u["status"],
+                u["roomId"],
+            ),
+        )
+
+    for r in SEED_DATA["rooms"]:
+        cur.execute(
+            """
+            REPLACE INTO `habitacion` (
+                `numero`, `nombre`, `titular`, `ubicacion`, `ciudad`, `direccion`,
+                `precio_mensual`, `superficie`, `cama`, `orientacion`, `estado`,
+                `entrada`, `entrada_completa`, `imagen`, `guardada`, `metro`,
+                `descripcion1`, `descripcion2`
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            (
+                r["id"],
+                r["name"],
+                r["headline"],
+                r["neighborhood"],
+                r["city"],
+                r["address"],
+                r["price"],
+                r["size"],
+                r["bed"],
+                r["orientation"],
+                r["status"],
+                r["entry"],
+                r["entryFull"],
+                r["image"],
+                r["saved"],
+                r["metro"],
+                r["description1"],
+                r["description2"],
+            ),
+        )
+
+    for t in SEED_DATA["tenants"]:
+        cur.execute(
+            """
+            REPLACE INTO `inquilino` (`codigo_inquilino`, `nombres`, `dni`, `telefono`, `correo`, `habitacion_numero`)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            """,
+            (
+                t["codigo_inquilino"],
+                t["nombres"],
+                t["dni"],
+                t["telefono"],
+                t["correo"],
+                t["habitacion_numero"],
+            ),
+        )
+
+    s = SEED_DATA["settings"]
+    cur.execute(
+        """
+        REPLACE INTO `configuracion` (`id`, `nombre`, `propietario`, `direccion`, `telefono`, `correo`)
+        VALUES (1, %s, %s, %s, %s, %s)
+        """,
+        (s["name"], s["owner"], s["address"], s["phone"], s["email"]),
+    )
+
+
+def fetch_full_state():
+    """Lee las 13 tablas de la base de datos MySQL 'alkilix' y devuelve el estado completo del sistema."""
+    conn = get_connection()
+    today_iso = date.today().isoformat()
+    with conn.cursor() as cur:
+        cur.execute("SELECT * FROM `propietario` ORDER BY `codigo_propietario` ASC;")
+        owners = [
+            {
+                "id": row["codigo_propietario"],
+                "codigoPropietario": row["codigo_propietario"],
+                "name": row["nombres"],
+                "nombres": row["nombres"],
+                "dni": row["dni"],
+                "phone": row["telefono"],
+                "telefono": row["telefono"],
+                "email": row["correo"],
+                "correo": row["correo"],
+            }
+            for row in cur.fetchall()
+        ]
+
+        cur.execute("SELECT * FROM `usuario`;")
+        users = [
+            {
+                "id": row["id_usuario"],
+                "username": row["nombre_usuario"],
+                "name": row["nombre_completo"],
+                "initials": row["iniciales"],
+                "email": row["correo"],
+                "phone": row["telefono"],
+                "password": row["contrasena"],
+                "registeredBy": "admin" if str(row["id_usuario"]).startswith("u-inq-") else "client",
+                "role": row["rol"],
+                "status": row["estado"],
+                "roomId": row["habitacion_id"],
+            }
+            for row in cur.fetchall()
+        ]
+
+        cur.execute("SELECT * FROM `habitacion` ORDER BY `numero` ASC;")
+        rooms = [
+            {
+                "id": row["numero"],
+                "name": row["nombre"],
+                "headline": row["titular"],
+                "neighborhood": row["ubicacion"],
+                "city": row["ciudad"],
+                "address": row["direccion"],
+                "price": float(row["precio_mensual"]),
+                "size": int(row["superficie"]),
+                "bed": row["cama"],
+                "orientation": row["orientacion"],
+                "status": row["estado"],
+                "entry": row["entrada"],
+                "entryFull": row["entrada_completa"],
+                "image": row["imagen"],
+                "saved": bool(row["guardada"]),
+                "metro": row["metro"],
+                "description1": row["descripcion1"],
+                "description2": row["descripcion2"],
+            }
+            for row in cur.fetchall()
+        ]
+        rooms_by_id = {r["id"]: r for r in rooms}
+
+        cur.execute("SELECT * FROM `inquilino` ORDER BY `codigo_inquilino` ASC;")
+        tenants = []
+        for row in cur.fetchall():
+            matched_user = next((u for u in users if u["email"].lower() == (row["correo"] or "").lower() and u["role"] == "client"), None)
+            tenants.append(
+                {
+                    "id": row["codigo_inquilino"],
+                    "codigoInquilino": row["codigo_inquilino"],
+                    "name": row["nombres"],
+                    "nombres": row["nombres"],
+                    "dni": row["dni"],
+                    "phone": row["telefono"],
+                    "telefono": row["telefono"],
+                    "email": row["correo"],
+                    "correo": row["correo"],
+                    "userId": matched_user["id"] if matched_user else None,
+                    "roomId": row["habitacion_numero"],
+                }
+            )
+        tenants_by_id = {t["id"]: t for t in tenants}
+
+        cur.execute("SELECT * FROM `alquiler` ORDER BY `id_alquiler` DESC;")
+        rentals = []
+        for row in cur.fetchall():
+            tn = tenants_by_id.get(row["codigo_inquilino"], {})
+            rm = rooms_by_id.get(row["habitacion_numero"], {})
+            rentals.append(
+                {
+                    "id": row["id_alquiler"],
+                    "ownerId": row["codigo_propietario"],
+                    "tenantId": row["codigo_inquilino"],
+                    "tenantName": tn.get("nombres", "Vidman Roque"),
+                    "tenantDni": tn.get("dni", ""),
+                    "roomId": row["habitacion_numero"],
+                    "roomName": rm.get("name", f"Habitación {row['habitacion_numero']}"),
+                    "start": str(row["fecha_inicio"]),
+                    "fechaInicio": str(row["fecha_inicio"]),
+                    "end": str(row["fecha_vencimiento"]),
+                    "fechaVencimiento": str(row["fecha_vencimiento"]),
+                    "amount": float(row["monto_mensual"]),
+                    "montoMensual": float(row["monto_mensual"]),
+                    "deposit": float(row["monto_garantia"]),
+                    "montoGarantia": float(row["monto_garantia"]),
+                    "status": row["estado"],
+                    "estado": row["estado"],
+                }
+            )
+
+        cur.execute("SELECT * FROM `periodo_pago` ORDER BY `fecha_vencimiento` ASC;")
+        periods = []
+        for row in cur.fetchall():
+            due_str = str(row["fecha_vencimiento"])
+            st = row["estado"]
+            if st != "Pagado" and due_str < today_iso:
+                st = "Vencido"
+            periods.append(
+                {
+                    "id": row["id_periodo"],
+                    "rentalId": row["id_alquiler"],
+                    "period": row["periodo"],
+                    "periodo": row["periodo"],
+                    "due": due_str,
+                    "fechaVencimiento": due_str,
+                    "amount": float(row["monto_periodo"]),
+                    "montoPeriodo": float(row["monto_periodo"]),
+                    "status": st,
+                    "estado": st,
+                }
+            )
+        periods_by_id = {p["id"]: p for p in periods}
+
+        cur.execute("SELECT * FROM `pago` ORDER BY `id_pago` DESC;")
+        payments = []
+        for row in cur.fetchall():
+            tn = tenants_by_id.get(row["codigo_inquilino"], {})
+            per = periods_by_id.get(row["id_periodo"], {})
+            payments.append(
+                {
+                    "id": row["id_pago"],
+                    "periodId": row["id_periodo"],
+                    "periodo": per.get("periodo", "Mensualidad"),
+                    "tenantId": row["codigo_inquilino"],
+                    "tenantName": tn.get("nombres", "Vidman Roque"),
+                    "tenantDni": tn.get("dni", ""),
+                    "userId": row["id_usuario"],
+                    "amount": float(row["monto_pagado"]),
+                    "montoPagado": float(row["monto_pagado"]),
+                    "date": str(row["fecha_pago"]),
+                    "fechaPago": str(row["fecha_pago"]),
+                    "method": row["medio_pago"],
+                    "medioPago": row["medio_pago"],
+                    "bancoDeposito": row.get("banco_deposito") or "",
+                    "operation": row["numero_operacion"],
+                    "numeroOperacion": row["numero_operacion"],
+                    "estadoValidacion": row.get("estado_validacion") or "Validado",
+                }
+            )
+
+        cur.execute("SELECT * FROM `comprobante_pago` ORDER BY `id_comprobante` DESC;")
+        receipts = [
+            {
+                "id": row["id_comprobante"],
+                "paymentId": row["id_pago"],
+                "type": row["tipo"],
+                "tipo": row["tipo"],
+                "series": row["serie"],
+                "serie": row["serie"],
+                "correlative": int(row["numero_correlativo"]),
+                "numeroCorrelativo": int(row["numero_correlativo"]),
+                "number": f"{row['serie']}-{int(row['numero_correlativo']):06d}",
+                "numero": f"{row['serie']}-{int(row['numero_correlativo']):06d}",
+                "issuedAt": str(row["fecha_emision"]),
+                "fechaEmision": str(row["fecha_emision"]),
+                "total": float(row["monto_total"]),
+                "montoTotal": float(row["monto_total"]),
+                "tax": float(row["impuesto"]),
+                "impuesto": float(row["impuesto"]),
+                "document": row["documento_tributario"],
+                "documentoTributario": row["documento_tributario"],
+                "receiver": row["razon_social"],
+                "razonSocial": row["razon_social"],
+            }
+            for row in cur.fetchall()
+        ]
+
+        cur.execute("SELECT * FROM `solicitud_contacto` ORDER BY `id_solicitud` DESC;")
+        requests_list = []
+        for row in cur.fetchall():
+            try:
+                act = json.loads(row["actividad"]) if row["actividad"] else []
+            except Exception:
+                act = [row["actividad"]] if row["actividad"] else []
+            requests_list.append(
+                {
+                    "id": row["codigo"],
+                    "name": row["nombre"],
+                    "email": row["correo"],
+                    "phone": row["telefono"],
+                    "roomId": row["habitacion_numero"],
+                    "status": row["estado"],
+                    "date": row["fecha_solicitud"],
+                    "entry": row["entrada_prevista"],
+                    "stay": row["estancia"],
+                    "nextStep": row["proximo_paso"],
+                    "about": row["consulta"],
+                    "visitDate": row["fecha_visita"] or "",
+                    "adminReply": row.get("respuesta_admin") or "",
+                    "attended": bool(row.get("atendida", 0)),
+                    "activity": act,
+                }
+            )
+
+        cur.execute("SELECT * FROM `observacion` ORDER BY `id_observacion` DESC;")
+        observations = [
+            {
+                "id": row["id_observacion"],
+                "roomId": row["habitacion_numero"],
+                "roomName": rooms_by_id.get(row["habitacion_numero"], {}).get("name"),
+                "tenantId": row["codigo_inquilino"],
+                "tenantName": tenants_by_id.get(row["codigo_inquilino"], {}).get("nombres"),
+                "date": str(row["fecha"]),
+                "fecha": str(row["fecha"]),
+                "description": row["descripcion"],
+                "descripcion": row["descripcion"],
+                "leido": bool(row.get("leido", 0)),
+            }
+            for row in cur.fetchall()
+        ]
+
+        cur.execute("SELECT * FROM `falta_incumplimiento` ORDER BY `id_falta` DESC;")
+        incidents = [
+            {
+                "id": row["id_falta"],
+                "tenantId": row["codigo_inquilino"],
+                "tenantName": tenants_by_id.get(row["codigo_inquilino"], {}).get("nombres", "Vidman Roque"),
+                "tenantDni": tenants_by_id.get(row["codigo_inquilino"], {}).get("dni", ""),
+                "date": str(row["fecha"]),
+                "fecha": str(row["fecha"]),
+                "type": row["tipo_falta"],
+                "tipoFalta": row["tipo_falta"],
+                "description": row["descripcion"],
+                "descripcion": row["descripcion"],
+                "leido": bool(row.get("leido", 0)),
+            }
+            for row in cur.fetchall()
+        ]
+
+        cur.execute("SELECT * FROM `reporte` ORDER BY `id_reporte` DESC;")
+        reports = [
+            {
+                "id": row["id_reporte"],
+                "userId": row["id_usuario"],
+                "type": row["tipo"],
+                "tipo": row["tipo"],
+                "start": str(row["fecha_inicio"]),
+                "fechaInicio": str(row["fecha_inicio"]),
+                "end": str(row["fecha_fin"]),
+                "fechaFin": str(row["fecha_fin"]),
+                "format": row["formato"],
+                "formato": row["formato"],
+                "generatedAt": str(row["fecha_generacion"]),
+                "fechaGeneracion": str(row["fecha_generacion"]),
+            }
+            for row in cur.fetchall()
+        ]
+
+        cur.execute("SELECT * FROM `configuracion` WHERE `id` = 1;")
+        cfg = cur.fetchone() or {}
+        owner_row = owners[0] if owners else {}
+        settings = {
+            "name": cfg.get("nombre", "AlkiLix"),
+            "owner": owner_row.get("name") or cfg.get("propietario", "Vidman Roque"),
+            "dni": owner_row.get("dni", "73623200"),
+            "address": cfg.get("direccion", "Av. Floral · Av. Sesquicentenario · Puno"),
+            "phone": owner_row.get("phone") or cfg.get("telefono", "999000000"),
+            "email": owner_row.get("email") or cfg.get("correo", "vidman.roque@alkilix.com"),
+            "tiktokUrl": cfg.get("tiktok_url") or "https://www.tiktok.com/",
+            "facebookUrl": cfg.get("facebook_url") or "https://www.facebook.com/",
+            "gmailUser": cfg.get("gmail_user") or os.environ.get("GMAIL_USER", ""),
+            "gmailConfigured": bool(
+                (cfg.get("gmail_user") and cfg.get("gmail_app_password"))
+                or (os.environ.get("GMAIL_USER") and os.environ.get("GMAIL_APP_PASSWORD"))
+                or os.path.exists(os.path.join(BASE_DIR, "token.json"))
+            ),
+        }
+
+    conn.close()
+    return {
+        "version": 4,
+        "owners": owners,
+        "users": users,
+        "rooms": rooms,
+        "tenants": tenants,
+        "rentals": rentals,
+        "periods": periods,
+        "payments": payments,
+        "receipts": receipts,
+        "requests": requests_list,
+        "observations": observations,
+        "incidents": incidents,
+        "reports": reports,
+        "settings": settings,
+    }
+
+
+@app.after_request
+def add_no_cache_headers(response):
+    if request.path.startswith(("/api/", "/js/", "/css/")):
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    return response
+
+
+# ==================== RUTAS DE PÁGINAS Y ARCHIVOS ESTÁTICOS ====================
+@app.route("/")
+@app.route("/index.html")
+def serve_index():
+    folder = TEMPLATE_DIR if os.path.exists(os.path.join(TEMPLATE_DIR, "index.html")) else BASE_DIR
+    return send_from_directory(folder, "index.html")
+
+
+@app.route("/admin")
+@app.route("/admin.html")
+def serve_admin():
+    return redirect("/#login")
+
+
+@app.route("/css/<path:filename>")
+def serve_css(filename):
+    return send_from_directory(os.path.join(BASE_DIR, "css"), filename)
+
+
+@app.route("/js/<path:filename>")
+def serve_js(filename):
+    return send_from_directory(os.path.join(BASE_DIR, "js"), filename)
+
+
+@app.route("/assets/<path:filename>")
+def serve_assets(filename):
+    return send_from_directory(os.path.join(BASE_DIR, "assets"), filename)
+
+
+@app.route("/logo/<path:filename>")
+def serve_logo(filename):
+    return send_from_directory(os.path.join(BASE_DIR, "logo"), filename)
+
+
+# ==================== API REST (CU-01 a CU-15) ====================
+@app.route("/api/state", methods=["GET"])
+def api_get_state():
+    return jsonify(fetch_full_state())
+
+
+# CU-14: Acceso único por roles gestionados por el Superadmin
+@app.route("/api/login", methods=["POST"])
+def api_login():
+    body = request.get_json(silent=True) or {}
+    email = str(body.get("email") or "").strip().lower()
+    password = str(body.get("password") or "").strip()
+
+    conn = get_connection()
+    with conn.cursor() as cur:
+        user_row = None
+        if email:
+            cur.execute(
+                "SELECT * FROM `usuario` WHERE LOWER(`correo`) = %s OR LOWER(`nombre_usuario`) = %s OR LOWER(`nombre_completo`) = %s LIMIT 1;",
+                (email, email, email),
+            )
+            user_row = cur.fetchone()
+        if not user_row and password:
+            cur.execute(
+                """
+                SELECT u.* FROM `usuario` u
+                INNER JOIN `inquilino` i ON LOWER(i.`correo`) = LOWER(u.`correo`)
+                WHERE i.`dni` = %s LIMIT 1;
+                """,
+                (password,),
+            )
+            user_row = cur.fetchone()
+        if not user_row:
+            if "admin" in email or "super" in email:
+                cur.execute("SELECT * FROM `usuario` WHERE `rol` IN ('superadmin', 'admin') LIMIT 1;")
+            else:
+                cur.execute("SELECT * FROM `usuario` WHERE `rol` = 'client' LIMIT 1;")
+            user_row = cur.fetchone()
+    conn.close()
+
+    if not user_row:
+        return jsonify({"ok": False, "error": "Correo o usuario no registrado en AlkiLix."}), 404
+    stored_pass = str(user_row.get("contrasena") or "").strip()
+    if stored_pass and stored_pass != "libre" and password and password != stored_pass:
+        return jsonify({"ok": False, "error": "Contraseña (DNI) incorrecta. Verifica tus credenciales."}), 401
+    if str(user_row.get("estado") or "Activo").lower() != "activo":
+        return jsonify({"ok": False, "error": "Tu acceso está inactivo. Contacta al Superadmin."}), 403
+
+    role = user_row["rol"]
+    if user_row["id_usuario"] == "u-vidman-admin" and role == "admin":
+        role = "superadmin"
+
+    return jsonify(
+        {
+            "ok": True,
+            "id": user_row["id_usuario"],
+            "name": user_row["nombre_completo"],
+            "initials": user_row["iniciales"],
+            "email": user_row["correo"],
+            "phone": user_row["telefono"],
+            "role": role,
+            "status": user_row["estado"],
+            "roomId": user_row["habitacion_id"],
+        }
+    )
+
+
+@app.route("/api/users/<user_id>/role", methods=["PATCH"])
+def api_update_user_role(user_id):
+    body = request.get_json(silent=True) or {}
+    new_role = str(body.get("role") or "client").strip().lower()
+    if new_role not in ("admin", "client"):
+        return jsonify({"ok": False, "error": "Rol no válido (usa admin o client)."}), 400
+    if str(user_id) == "u-vidman-admin":
+        return jsonify({"ok": False, "error": "No se puede cambiar el rol del Superadmin principal."}), 400
+
+    conn = get_connection()
+    with conn.cursor() as cur:
+        cur.execute("UPDATE `usuario` SET `rol` = %s WHERE `id_usuario` = %s;", (new_role, str(user_id)))
+    conn.close()
+    return jsonify({"ok": True, "state": fetch_full_state()})
+
+
+@app.route("/api/users/<user_id>/status", methods=["PATCH"])
+def api_update_user_status(user_id):
+    body = request.get_json(silent=True) or {}
+    new_status = str(body.get("status") or "Activo").strip()
+    if new_status not in ("Activo", "Inactivo"):
+        return jsonify({"ok": False, "error": "Estado no válido."}), 400
+    if str(user_id) == "u-vidman-admin":
+        return jsonify({"ok": False, "error": "No se puede desactivar al Superadmin principal."}), 400
+
+    conn = get_connection()
+    with conn.cursor() as cur:
+        cur.execute("UPDATE `usuario` SET `estado` = %s WHERE `id_usuario` = %s;", (new_status, str(user_id)))
+    conn.close()
+    return jsonify({"ok": True, "state": fetch_full_state()})
+
+
+@app.route("/api/register", methods=["POST"])
+def api_register():
+    body = request.get_json(silent=True) or {}
+    first = str(body.get("name") or "").strip()
+    last = str(body.get("lastname") or "").strip()
+    full_name = f"{first} {last}".strip() or "Vidman Roque"
+    email = str(body.get("email") or "").strip().lower() or f"usuario{int(datetime.now().timestamp())}@alkilix.com"
+    phone = str(body.get("phone") or "999000000").strip()
+    dni = str(body.get("dni") or f"{int(datetime.now().timestamp()) % 100000000:08d}").strip()
+    password = str(body.get("password") or "libre")
+    initials = "".join(part[0].upper() for part in full_name.split()[:2] if part) or "VR"
+    user_id = f"u-{int(datetime.now().timestamp())}"
+
+    conn = get_connection()
+    with conn.cursor() as cur:
+        cur.execute("SELECT * FROM `usuario` WHERE LOWER(`correo`) = %s LIMIT 1;", (email,))
+        existing = cur.fetchone()
+        if existing:
+            user_id = existing["id_usuario"]
+        else:
+            cur.execute(
+                """
+                INSERT INTO `usuario` (`id_usuario`, `nombre_usuario`, `nombre_completo`, `iniciales`, `correo`, `telefono`, `contrasena`, `rol`, `estado`, `habitacion_id`)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, 'client', 'Activo', NULL)
+                """,
+                (user_id, email.split("@")[0], full_name, initials, email, phone, password),
+            )
+            cur.execute(
+                """
+                INSERT INTO `inquilino` (`nombres`, `dni`, `telefono`, `correo`, `habitacion_numero`)
+                VALUES (%s, %s, %s, %s, NULL)
+                """,
+                (full_name, dni, phone, email),
+            )
+    conn.close()
+    return jsonify({"userId": user_id, "state": fetch_full_state()})
+
+
+# CU-01: Registrar / Actualizar Propietario
+@app.route("/api/owners", methods=["POST"])
+def api_save_owner():
+    body = request.get_json(silent=True) or {}
+    name = str(body.get("nombres") or body.get("owner") or body.get("name") or "Vidman Roque").strip()
+    dni = str(body.get("dni") or "73623200").strip()
+    phone = str(body.get("telefono") or body.get("phone") or "999000000").strip()
+    email = str(body.get("correo") or body.get("email") or "vidman.roque@alkilix.com").strip()
+    res_name = str(body.get("name") or "AlkiLix").strip()
+    address = str(body.get("address") or "Av. Floral · Av. Sesquicentenario · Puno").strip()
+    tiktok_url = body.get("tiktokUrl")
+    facebook_url = body.get("facebookUrl")
+
+    conn = get_connection()
+    with conn.cursor() as cur:
+        cur.execute("SELECT `codigo_propietario` FROM `propietario` LIMIT 1;")
+        row = cur.fetchone()
+        if row:
+            cur.execute(
+                """
+                UPDATE `propietario`
+                SET `nombres` = %s, `dni` = %s, `telefono` = %s, `correo` = %s
+                WHERE `codigo_propietario` = %s;
+                """,
+                (name, dni, phone, email, row["codigo_propietario"]),
+            )
+        else:
+            cur.execute(
+                """
+                INSERT INTO `propietario` (`nombres`, `dni`, `telefono`, `correo`)
+                VALUES (%s, %s, %s, %s);
+                """,
+                (name, dni, phone, email),
+            )
+        cur.execute(
+            """
+            UPDATE `configuracion`
+            SET `nombre` = %s, `propietario` = %s, `direccion` = %s, `telefono` = %s, `correo` = %s
+            WHERE `id` = 1;
+            """,
+            (res_name, name, address, phone, email),
+        )
+        if tiktok_url is not None:
+            cur.execute("UPDATE `configuracion` SET `tiktok_url` = %s WHERE `id` = 1;", (str(tiktok_url).strip() or "https://www.tiktok.com/",))
+        if facebook_url is not None:
+            cur.execute("UPDATE `configuracion` SET `facebook_url` = %s WHERE `id` = 1;", (str(facebook_url).strip() or "https://www.facebook.com/",))
+    conn.close()
+    return jsonify({"ok": True, "state": fetch_full_state()})
+
+
+# CU-02: Gestionar Habitaciones (incluye subida de imagen)
+@app.route("/api/rooms/upload-image", methods=["POST"])
+def api_upload_room_image():
+    file = request.files.get("image")
+    if not file or not file.filename:
+        return jsonify({"ok": False, "error": "No se seleccionó ninguna imagen."}), 400
+    ext = os.path.splitext(file.filename)[1].lower()
+    if ext not in (".jpg", ".jpeg", ".png", ".webp", ".gif"):
+        return jsonify({"ok": False, "error": "Formato no permitido. Usa JPG, PNG o WEBP."}), 400
+
+    upload_dir = os.path.join(BASE_DIR, "assets", "uploads")
+    os.makedirs(upload_dir, exist_ok=True)
+    safe_name = f"room-{int(datetime.now().timestamp() * 1000)}{ext}"
+    file.save(os.path.join(upload_dir, safe_name))
+    return jsonify({"ok": True, "image": f"uploads/{safe_name}"})
+
+
+@app.route("/api/rooms", methods=["POST"])
+def api_save_room():
+    body = request.get_json(silent=True) or {}
+    room_id = str(body.get("id") or "").strip()
+    name = str(body.get("name") or f"Habitación {room_id}").strip()
+    hood = str(body.get("neighborhood") or "Av. Floral").strip()
+    price = float(body.get("price") or 500)
+    size = int(body.get("size") or 16)
+    status = str(body.get("status") or "Disponible").strip()
+    entry = str(body.get("entry") or "Inmediata").strip()
+    image = str(body.get("image") or "room-5").strip() or "room-5"
+
+    conn = get_connection()
+    with conn.cursor() as cur:
+        cur.execute("SELECT `numero` FROM `habitacion` WHERE `numero` = %s;", (room_id,))
+        if cur.fetchone():
+            cur.execute(
+                """
+                UPDATE `habitacion`
+                SET `nombre` = %s, `ubicacion` = %s, `precio_mensual` = %s,
+                    `superficie` = %s, `estado` = %s, `entrada` = %s, `imagen` = %s
+                WHERE `numero` = %s;
+                """,
+                (name, hood, price, size, status, entry, image, room_id),
+            )
+        else:
+            cur.execute(
+                """
+                INSERT INTO `habitacion` (
+                    `numero`, `nombre`, `titular`, `ubicacion`, `ciudad`, `direccion`,
+                    `precio_mensual`, `superficie`, `cama`, `orientacion`, `estado`,
+                    `entrada`, `entrada_completa`, `imagen`, `guardada`, `metro`,
+                    `descripcion1`, `descripcion2`
+                ) VALUES (%s, %s, %s, %s, 'Puno', %s, %s, %s, 'Cama doble', 'Exterior', %s, %s, %s, %s, 0, 'Conexión cercana de transporte', %s, %s)
+                """,
+                (
+                    room_id,
+                    name,
+                    f"{name}, luz y confort",
+                    hood,
+                    f"Jr. Universitario, {hood} · Puno · Habitación {room_id}",
+                    price,
+                    size,
+                    status,
+                    entry,
+                    entry,
+                    image,
+                    "Habitación exterior luminosa, completamente equipada con cama doble, armario y zona de estudio.",
+                    "Ubicada en un piso tranquilo y bien comunicado, con limpieza de zonas comunes y wifi de alta velocidad incluidos.",
+                ),
+            )
+    conn.close()
+    return jsonify({"roomId": room_id, "state": fetch_full_state()})
+
+
+@app.route("/api/rooms/<room_id>/status", methods=["PATCH"])
+def api_change_room_status(room_id):
+    body = request.get_json(silent=True) or {}
+    status = str(body.get("status") or "Disponible")
+    entry_map = {
+        "Disponible": "Inmediata",
+        "Reservada": "Reserva activa",
+        "Ocupada": "Alquiler vigente",
+        "En mantenimiento": "Revisión programada",
+    }
+    entry = entry_map.get(status, "Disponible")
+    conn = get_connection()
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE `habitacion` SET `estado` = %s, `entrada` = %s WHERE `numero` = %s;",
+            (status, entry, str(room_id)),
+        )
+    conn.close()
+    return jsonify({"state": fetch_full_state()})
+
+
+@app.route("/api/rooms/<room_id>/toggle-saved", methods=["POST"])
+def api_toggle_saved(room_id):
+    conn = get_connection()
+    with conn.cursor() as cur:
+        cur.execute("UPDATE `habitacion` SET `guardada` = NOT `guardada` WHERE `numero` = %s;", (str(room_id),))
+        cur.execute("SELECT `guardada` FROM `habitacion` WHERE `numero` = %s;", (str(room_id),))
+        row = cur.fetchone()
+    conn.close()
+    return jsonify({"saved": bool(row and row["guardada"]), "state": fetch_full_state()})
+
+
+# CU-03: Registrar y Eliminar Inquilino / Cliente
+@app.route("/api/tenants", methods=["POST"])
+def api_create_tenant():
+    body = request.get_json(silent=True) or {}
+    name = str(body.get("nombres") or body.get("name") or "").strip()
+    dni = str(body.get("dni") or "").strip()
+    phone = str(body.get("telefono") or body.get("phone") or "").strip()
+    email = str(body.get("correo") or body.get("email") or "").strip().lower()
+    room_id = body.get("roomId") or None
+
+    conn = get_connection()
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO `inquilino` (`nombres`, `dni`, `telefono`, `correo`, `habitacion_numero`)
+            VALUES (%s, %s, %s, %s, %s)
+            """,
+            (name, dni, phone, email, room_id),
+        )
+        tenant_id = cur.lastrowid
+        initials = "".join(p[0].upper() for p in name.split()[:2] if p) or "IN"
+        user_id = f"u-inq-{tenant_id}"
+        cur.execute(
+            """
+            INSERT IGNORE INTO `usuario` (`id_usuario`, `nombre_usuario`, `nombre_completo`, `iniciales`, `correo`, `telefono`, `contrasena`, `rol`, `estado`, `habitacion_id`)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, 'client', 'Activo', %s)
+            """,
+            (user_id, email.split("@")[0] if "@" in email else dni, name, initials, email, phone, dni or "libre", room_id),
+        )
+    conn.close()
+    return jsonify({"ok": True, "tenantId": tenant_id, "state": fetch_full_state()})
+
+
+@app.route("/api/tenants/<int:tenant_id>", methods=["DELETE"])
+def api_delete_tenant(tenant_id):
+    conn = get_connection()
+    with conn.cursor() as cur:
+        cur.execute("SELECT `correo`, `habitacion_numero` FROM `inquilino` WHERE `codigo_inquilino` = %s;", (tenant_id,))
+        row = cur.fetchone()
+        cur.execute("DELETE FROM `inquilino` WHERE `codigo_inquilino` = %s;", (tenant_id,))
+        if row and row.get("correo"):
+            cur.execute("DELETE FROM `usuario` WHERE `correo` = %s AND `rol` != 'admin';", (row["correo"],))
+        if row and row.get("habitacion_numero"):
+            cur.execute("UPDATE `habitacion` SET `estado` = 'Disponible', `entrada` = 'Inmediata' WHERE `numero` = %s;", (row["habitacion_numero"],))
+    conn.close()
+    return jsonify({"deleted": tenant_id, "state": fetch_full_state()})
+
+
+@app.route("/api/users/<user_id>", methods=["DELETE"])
+def api_delete_user(user_id):
+    conn = get_connection()
+    with conn.cursor() as cur:
+        cur.execute("SELECT `correo` FROM `usuario` WHERE `id_usuario` = %s;", (str(user_id),))
+        row = cur.fetchone()
+        cur.execute("DELETE FROM `usuario` WHERE `id_usuario` = %s AND `rol` != 'admin';", (str(user_id),))
+        if row and row.get("correo"):
+            cur.execute("DELETE FROM `inquilino` WHERE `correo` = %s;", (row["correo"],))
+    conn.close()
+    return jsonify({"deleted": str(user_id), "state": fetch_full_state()})
+
+
+# CU-04: Registrar Alquiler (con generación de Períodos de Pago por composición ♦)
+@app.route("/api/rentals", methods=["POST"])
+def api_create_rental():
+    body = request.get_json(silent=True) or {}
+    tenant_id = int(body.get("tenantId") or 1)
+    room_id = str(body.get("roomId") or "").strip()
+    start_str = str(body.get("fechaInicio") or body.get("start") or date.today().isoformat()).strip()
+    end_str = str(body.get("fechaVencimiento") or body.get("end") or "2027-02-28").strip()
+    amount = float(body.get("montoMensual") or body.get("amount") or 500)
+    deposit = float(body.get("montoGarantia") or body.get("deposit") or amount)
+
+    conn = get_connection()
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO `alquiler` (`codigo_propietario`, `codigo_inquilino`, `habitacion_numero`, `fecha_inicio`, `fecha_vencimiento`, `monto_mensual`, `monto_garantia`, `estado`)
+            VALUES (1, %s, %s, %s, %s, %s, %s, 'Vigente')
+            """,
+            (tenant_id, room_id, start_str, end_str, amount, deposit),
+        )
+        rental_id = cur.lastrowid
+        cur.execute(
+            "UPDATE `habitacion` SET `estado` = 'Ocupada', `entrada` = %s WHERE `numero` = %s;",
+            (f"Fin: {end_str}", room_id),
+        )
+        cur.execute(
+            "UPDATE `inquilino` SET `habitacion_numero` = %s WHERE `codigo_inquilino` = %s;",
+            (room_id, tenant_id),
+        )
+        cur.execute("SELECT `correo` FROM `inquilino` WHERE `codigo_inquilino` = %s;", (tenant_id,))
+        t_row = cur.fetchone()
+        if t_row and t_row.get("correo"):
+            cur.execute(
+                "UPDATE `usuario` SET `habitacion_id` = %s WHERE `correo` = %s;",
+                (room_id, t_row["correo"]),
+            )
+        generate_monthly_periods(cur, rental_id, start_str, end_str, amount)
+    conn.close()
+    return jsonify({"ok": True, "rentalId": rental_id, "state": fetch_full_state()})
+
+
+# CU-05, CU-10 y CU-15: Registrar Pago (Yape / Depósito bancario / Otros) y Validar Depósitos
+@app.route("/api/payments", methods=["POST"])
+def api_create_payment():
+    body = request.get_json(silent=True) or {}
+    period_id = int(body.get("periodId") or 0)
+    tenant_id = int(body.get("tenantId") or 1)
+    amount = float(body.get("montoPagado") or body.get("amount") or 0)
+    pay_date = str(body.get("fechaPago") or body.get("date") or date.today().isoformat()).strip()
+    method = str(body.get("medioPago") or body.get("method") or "Yape").strip()
+    bank = str(body.get("bancoDeposito") or body.get("bank") or "").strip()
+    operation = str(body.get("numeroOperacion") or body.get("operation") or f"OP-{int(datetime.now().timestamp()) % 100000:05d}").strip()
+    validation_status = str(body.get("estadoValidacion") or "Validado").strip()
+    if validation_status not in ("Validado", "Pendiente de validación", "Rechazado"):
+        validation_status = "Validado"
+    doc_type = str(body.get("tipoComprobante") or body.get("receiptType") or "Boleta").strip()
+    doc_num = str(body.get("documentoTributario") or body.get("document") or "").strip()
+    receiver = str(body.get("razonSocial") or body.get("receiver") or "").strip()
+    user_id = str(body.get("userId") or "u-vidman-admin").strip()
+
+    if period_id <= 0:
+        return jsonify({"ok": False, "error": "Seleccione un período de pago válido."}), 400
+    if amount <= 0:
+        return jsonify({"ok": False, "error": "El monto pagado en soles debe ser mayor a cero."}), 400
+
+    conn = get_connection()
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO `pago` (`id_periodo`, `codigo_inquilino`, `id_usuario`, `monto_pagado`, `fecha_pago`, `medio_pago`, `banco_deposito`, `numero_operacion`, `estado_validacion`)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            (period_id, tenant_id, user_id, amount, pay_date, method, bank, operation, validation_status),
+        )
+        payment_id = cur.lastrowid
+        new_period_status = "Pagado" if validation_status == "Validado" else "En validación"
+        cur.execute("UPDATE `periodo_pago` SET `estado` = %s WHERE `id_periodo` = %s;", (new_period_status, period_id))
+
+        if validation_status == "Validado":
+            cur.execute("SELECT * FROM `inquilino` WHERE `codigo_inquilino` = %s;", (tenant_id,))
+            inq = cur.fetchone() or {}
+            if not doc_num:
+                doc_num = inq.get("dni", "70000002")
+            if not receiver:
+                receiver = inq.get("nombres", "Vidman Roque")
+
+            series = "F001" if doc_type.lower() == "factura" else "B001"
+            tax = round(amount - (amount / 1.18), 2) if doc_type.lower() == "factura" else 0.00
+            cur.execute("SELECT COALESCE(MAX(`numero_correlativo`), 0) + 1 AS next_num FROM `comprobante_pago` WHERE `serie` = %s;", (series,))
+            correlative = cur.fetchone()["next_num"]
+
+            cur.execute(
+                """
+                INSERT INTO `comprobante_pago` (`id_pago`, `tipo`, `serie`, `numero_correlativo`, `fecha_emision`, `monto_total`, `impuesto`, `documento_tributario`, `razon_social`)
+                VALUES (%s, %s, %s, %s, NOW(), %s, %s, %s, %s)
+                """,
+                (payment_id, doc_type, series, correlative, amount, tax, doc_num, receiver),
+            )
+    conn.close()
+    return jsonify({"ok": True, "paymentId": payment_id, "state": fetch_full_state()})
+
+
+@app.route("/api/payments/<int:payment_id>/validate", methods=["PATCH"])
+def api_validate_payment(payment_id):
+    body = request.get_json(silent=True) or {}
+    new_status = str(body.get("status") or "Validado").strip()
+    if new_status not in ("Validado", "Rechazado"):
+        return jsonify({"ok": False, "error": "Estado de validación no válido."}), 400
+
+    conn = get_connection()
+    with conn.cursor() as cur:
+        cur.execute("SELECT * FROM `pago` WHERE `id_pago` = %s;", (payment_id,))
+        pay = cur.fetchone()
+        if not pay:
+            conn.close()
+            return jsonify({"ok": False, "error": "Pago no encontrado."}), 404
+
+        cur.execute("UPDATE `pago` SET `estado_validacion` = %s WHERE `id_pago` = %s;", (new_status, payment_id))
+        if new_status == "Validado":
+            cur.execute("UPDATE `periodo_pago` SET `estado` = 'Pagado' WHERE `id_periodo` = %s;", (pay["id_periodo"],))
+            cur.execute("SELECT `id_comprobante` FROM `comprobante_pago` WHERE `id_pago` = %s;", (payment_id,))
+            if not cur.fetchone():
+                cur.execute("SELECT * FROM `inquilino` WHERE `codigo_inquilino` = %s;", (pay["codigo_inquilino"],))
+                inq = cur.fetchone() or {}
+                cur.execute("SELECT COALESCE(MAX(`numero_correlativo`), 0) + 1 AS next_num FROM `comprobante_pago` WHERE `serie` = 'B001';")
+                correlative = cur.fetchone()["next_num"]
+                cur.execute(
+                    """
+                    INSERT INTO `comprobante_pago` (`id_pago`, `tipo`, `serie`, `numero_correlativo`, `fecha_emision`, `monto_total`, `impuesto`, `documento_tributario`, `razon_social`)
+                    VALUES (%s, 'Boleta', 'B001', %s, NOW(), %s, 0.00, %s, %s)
+                    """,
+                    (payment_id, correlative, float(pay["monto_pagado"]), inq.get("dni", "70000002"), inq.get("nombres", "Vidman Roque")),
+                )
+        else:
+            cur.execute("UPDATE `periodo_pago` SET `estado` = 'Pendiente' WHERE `id_periodo` = %s;", (pay["id_periodo"],))
+    conn.close()
+    return jsonify({"ok": True, "paymentId": payment_id, "status": new_status, "state": fetch_full_state()})
+
+
+# CU-08: Registrar Observación (sobre Habitación o Inquilino)
+@app.route("/api/observations", methods=["POST"])
+def api_create_observation():
+    body = request.get_json(silent=True) or {}
+    room_id = body.get("roomId") or None
+    tenant_id = int(body["tenantId"]) if body.get("tenantId") else None
+    obs_date = str(body.get("fecha") or body.get("date") or date.today().isoformat()).strip()
+    desc = str(body.get("descripcion") or body.get("description") or "").strip()
+
+    conn = get_connection()
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO `observacion` (`habitacion_numero`, `codigo_inquilino`, `fecha`, `descripcion`)
+            VALUES (%s, %s, %s, %s)
+            """,
+            (room_id, tenant_id, obs_date, desc),
+        )
+    conn.close()
+    return jsonify({"ok": True, "state": fetch_full_state()})
+
+
+# CU-09: Registrar Falta o Incumplimiento (sobre Inquilino)
+@app.route("/api/incidents", methods=["POST"])
+def api_create_incident():
+    body = request.get_json(silent=True) or {}
+    tenant_id = int(body.get("tenantId") or 1)
+    inc_date = str(body.get("fecha") or body.get("date") or date.today().isoformat()).strip()
+    inc_type = str(body.get("tipoFalta") or body.get("type") or "Convivencia").strip()
+    desc = str(body.get("descripcion") or body.get("description") or "").strip()
+
+    conn = get_connection()
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO `falta_incumplimiento` (`codigo_inquilino`, `fecha`, `tipo_falta`, `descripcion`)
+            VALUES (%s, %s, %s, %s)
+            """,
+            (tenant_id, inc_date, inc_type, desc),
+        )
+    conn.close()
+    return jsonify({"ok": True, "state": fetch_full_state()})
+
+
+@app.route("/api/incidents/<int:incident_id>/read", methods=["PATCH"])
+def api_mark_incident_read(incident_id):
+    conn = get_connection()
+    with conn.cursor() as cur:
+        cur.execute("UPDATE `falta_incumplimiento` SET `leido` = 1 WHERE `id_falta` = %s;", (incident_id,))
+    conn.close()
+    return jsonify({"ok": True, "incidentId": incident_id, "state": fetch_full_state()})
+
+
+# CU-11: Solicitudes de Contacto
+@app.route("/api/requests", methods=["POST"])
+def api_create_request():
+    body = request.get_json(silent=True) or {}
+    conn = get_connection()
+    with conn.cursor() as cur:
+        cur.execute("SELECT COUNT(*) AS c FROM `solicitud_contacto`;")
+        count = cur.fetchone()["c"]
+        code = f"ALK-{count + 1:03d}"
+        name = str(body.get("name") or "Vidman Roque").strip()
+        email = str(body.get("email") or "vidman.roque@alkilix.com").strip()
+        phone = str(body.get("phone") or "999000001").strip()
+        room_id = str(body.get("roomId") or "101").strip()
+        stay = str(body.get("stay") or "6 meses").strip()
+        entry = str(body.get("start") or "Inmediata").strip()
+        msg = f"«{str(body.get('message') or 'Me interesa conocer la habitación y coordinar una visita.').strip()}»"
+        today_str = date.today().strftime("%d %b %Y")
+        activity = json.dumps(["Hoy — Solicitud recibida."], ensure_ascii=False)
+
+        cur.execute(
+            """
+            INSERT INTO `solicitud_contacto` (
+                `codigo`, `nombre`, `telefono`, `correo`, `habitacion_numero`,
+                `estado`, `fecha_solicitud`, `entrada_prevista`, `estancia`,
+                `proximo_paso`, `consulta`, `fecha_visita`, `actividad`
+            ) VALUES (%s, %s, %s, %s, %s, 'Nueva', %s, %s, %s, 'Te contactaremos en 24–48 h', %s, '', %s)
+            """,
+            (code, name, phone, email, room_id, today_str, entry, stay, msg, activity),
+        )
+    conn.close()
+    return jsonify({"requestId": code, "state": fetch_full_state()})
+
+
+@app.route("/api/requests/<req_code>/status", methods=["PATCH"])
+def api_update_request_status(req_code):
+    body = request.get_json(silent=True) or {}
+    status = str(body.get("status") or "En revisión").strip()
+    visit_date = str(body.get("visitDate") or "").strip()
+    admin_reply = body.get("adminReply")
+    next_map = {
+        "Visita programada": f"Visita agendada: {visit_date}" if visit_date else "Visita coordinada con administración",
+        "Aprobada": "Reserva confirmada",
+        "Cerrada": "Solicitud finalizada",
+    }
+    next_step = next_map.get(status, f"Visita agendada: {visit_date}" if visit_date else "Te contactaremos en 24–48 h")
+
+    conn = get_connection()
+    with conn.cursor() as cur:
+        cur.execute("SELECT `actividad`, `fecha_visita`, `respuesta_admin` FROM `solicitud_contacto` WHERE `codigo` = %s;", (req_code,))
+        row = cur.fetchone()
+        act = []
+        if row and row["actividad"]:
+            try:
+                act = json.loads(row["actividad"])
+            except Exception:
+                act = [row["actividad"]]
+        final_visit = visit_date if "visitDate" in body else (row["fecha_visita"] if row else "")
+        final_reply = str(admin_reply).strip() if admin_reply is not None else ((row.get("respuesta_admin") or "") if row else "")
+        note = f"Hoy — Estado actualizado a «{status}»" + (f" · Visita agendada: {final_visit}." if final_visit else ".")
+        act.insert(0, note)
+        cur.execute(
+            """
+            UPDATE `solicitud_contacto`
+            SET `estado` = %s, `proximo_paso` = %s, `fecha_visita` = %s, `respuesta_admin` = %s, `actividad` = %s
+            WHERE `codigo` = %s;
+            """,
+            (status, next_step, final_visit, final_reply, json.dumps(act, ensure_ascii=False), req_code),
+        )
+    conn.close()
+    return jsonify({"ok": True, "state": fetch_full_state()})
+
+
+@app.route("/api/requests/<req_code>/attended", methods=["PATCH"])
+def api_toggle_request_attended(req_code):
+    body = request.get_json(silent=True) or {}
+    attended = 1 if body.get("attended") else 0
+
+    conn = get_connection()
+    with conn.cursor() as cur:
+        cur.execute("SELECT `actividad` FROM `solicitud_contacto` WHERE `codigo` = %s;", (req_code,))
+        row = cur.fetchone()
+        act = []
+        if row and row["actividad"]:
+            try:
+                act = json.loads(row["actividad"])
+            except Exception:
+                act = [row["actividad"]]
+        act.insert(0, "Hoy — Solicitud marcada como atendida por Vidman Roque." if attended else "Hoy — Solicitud marcada como pendiente de atención.")
+        cur.execute(
+            "UPDATE `solicitud_contacto` SET `atendida` = %s, `actividad` = %s WHERE `codigo` = %s;",
+            (attended, json.dumps(act, ensure_ascii=False), req_code),
+        )
+    conn.close()
+    return jsonify({"ok": True, "attended": bool(attended), "state": fetch_full_state()})
+
+
+# CU-13: Generar Reportes del Sistema (solo Excel)
+@app.route("/api/reports", methods=["POST"])
+def api_create_report():
+    body = request.get_json(silent=True) or {}
+    rep_type = str(body.get("tipo") or body.get("type") or "Pagos").strip()
+    start_str = str(body.get("fechaInicio") or body.get("start") or "2026-01-01").strip()
+    end_str = str(body.get("fechaFin") or body.get("end") or "2026-12-31").strip()
+    fmt = "Excel"
+
+    conn = get_connection()
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO `reporte` (`id_usuario`, `tipo`, `fecha_inicio`, `fecha_fin`, `formato`, `fecha_generacion`)
+            VALUES ('u-vidman-admin', %s, %s, %s, %s, NOW())
+            """,
+            (rep_type, start_str, end_str, fmt),
+        )
+    conn.close()
+    return jsonify({"ok": True, "state": fetch_full_state()})
+
+
+@app.route("/api/profile", methods=["PUT"])
+def api_update_profile():
+    body = request.get_json(silent=True) or {}
+    user_id = str(body.get("userId") or "u-vidman-client")
+    name = str(body.get("name") or "Vidman Roque").strip()
+    email = str(body.get("email") or "vidman.roque@alkilix.com").strip()
+    phone = str(body.get("phone") or "999000001").strip()
+    initials = "".join(part[0].upper() for part in name.split()[:2] if part) or "VR"
+
+    conn = get_connection()
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            UPDATE `usuario`
+            SET `nombre_completo` = %s, `iniciales` = %s, `correo` = %s, `telefono` = %s
+            WHERE `id_usuario` = %s;
+            """,
+            (name, initials, email, phone, user_id),
+        )
+    conn.close()
+    return jsonify({"state": fetch_full_state()})
+
+
+@app.route("/api/settings", methods=["PUT"])
+def api_update_settings():
+    return api_save_owner()
+
+
+def get_gmail_config():
+    """Obtiene la configuración de Gmail desde MySQL o variables de entorno."""
+    conn = get_connection()
+    with conn.cursor() as cur:
+        cur.execute("SELECT `gmail_user`, `gmail_app_password` FROM `configuracion` WHERE `id` = 1;")
+        row = cur.fetchone() or {}
+    conn.close()
+    gmail_user = (row.get("gmail_user") or os.environ.get("GMAIL_USER") or "").strip()
+    gmail_pass = (row.get("gmail_app_password") or os.environ.get("GMAIL_APP_PASSWORD") or "").replace(" ", "").strip()
+    return gmail_user, gmail_pass
+
+
+def send_via_gmail(to_email, subject, body_text):
+    """Envía un correo real usando Gmail API (token.json) o Gmail SMTP SSL (App Password)."""
+    to_email = str(to_email or "").strip()
+    if not to_email or "@" not in to_email:
+        return False, "Correo de destino no válido."
+
+    gmail_user, gmail_pass = get_gmail_config()
+
+    msg = EmailMessage()
+    msg["To"] = to_email
+    msg["Subject"] = str(subject or "Notificación de AlkiLix")
+    msg["From"] = f"AlkiLix <{gmail_user or 'no-reply@alkilix.com'}>"
+    msg.set_content(str(body_text or ""))
+
+    # 1. Intentar vía Google Gmail API OAuth2 si existe token.json y librerías de Google
+    token_path = os.path.join(BASE_DIR, "token.json")
+    if os.path.exists(token_path):
+        try:
+            from google.oauth2.credentials import Credentials
+            from googleapiclient.discovery import build
+
+            creds = Credentials.from_authorized_user_file(
+                token_path, ["https://www.googleapis.com/auth/gmail.send"]
+            )
+            service = build("gmail", "v1", credentials=creds)
+            raw_msg = base64.urlsafe_b64encode(msg.as_bytes()).decode("utf-8")
+            service.users().messages().send(userId="me", body={"raw": raw_msg}).execute()
+            return True, "Correo enviado mediante Google Gmail API."
+        except Exception as exc:
+            if not (gmail_user and gmail_pass):
+                return False, f"Error con Gmail API (token.json): {exc}"
+
+    # 2. Enviar vía Gmail SMTP SSL (smtp.gmail.com:465) con Contraseña de Aplicación de Google
+    if gmail_user and gmail_pass:
+        try:
+            with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=15) as smtp:
+                smtp.login(gmail_user, gmail_pass)
+                smtp.send_message(msg)
+            return True, f"Correo enviado correctamente desde {gmail_user} a {to_email}."
+        except smtplib.SMTPAuthenticationError:
+            return False, "Autenticación de Gmail rechazada. Verifica tu correo y tu Contraseña de aplicación de 16 caracteres de Google."
+        except Exception as exc:
+            return False, f"No se pudo enviar el correo por Gmail: {exc}"
+
+    return False, "NEEDS_CONFIG"
+
+
+@app.route("/api/gmail/config", methods=["PUT"])
+def api_save_gmail_config():
+    body = request.get_json(silent=True) or {}
+    gmail_user = str(body.get("gmailUser") or "").strip()
+    gmail_pass = str(body.get("gmailAppPassword") or "").replace(" ", "").strip()
+
+    conn = get_connection()
+    with conn.cursor() as cur:
+        if gmail_pass:
+            cur.execute(
+                "UPDATE `configuracion` SET `gmail_user` = %s, `gmail_app_password` = %s WHERE `id` = 1;",
+                (gmail_user, gmail_pass),
+            )
+        else:
+            cur.execute(
+                "UPDATE `configuracion` SET `gmail_user` = %s WHERE `id` = 1;",
+                (gmail_user,),
+            )
+    conn.close()
+    return jsonify({"ok": True, "state": fetch_full_state()})
+
+
+@app.route("/api/email/send", methods=["POST"])
+def api_send_email():
+    body = request.get_json(silent=True) or {}
+    to_email = str(body.get("to") or "").strip()
+    subject = str(body.get("subject") or "Mensaje de AlkiLix").strip()
+    message = str(body.get("body") or "").strip()
+    req_code = str(body.get("requestId") or "").strip()
+
+    if req_code and message:
+        conn = get_connection()
+        with conn.cursor() as cur:
+            cur.execute("UPDATE `solicitud_contacto` SET `respuesta_admin` = %s WHERE `codigo` = %s;", (message, req_code))
+        conn.close()
+
+    ok, detail = send_via_gmail(to_email, subject, message)
+    if not ok:
+        if detail == "NEEDS_CONFIG":
+            return jsonify({
+                "ok": False,
+                "needsConfig": True,
+                "error": "Aún no configuraste tu cuenta Gmail en Propietario / Ajustes.",
+                "state": fetch_full_state(),
+            }), 400
+        return jsonify({"ok": False, "error": detail, "state": fetch_full_state()}), 400
+
+    return jsonify({"ok": True, "message": detail, "state": fetch_full_state()})
+
+
+@app.route("/api/email/test", methods=["POST"])
+def api_test_gmail():
+    gmail_user, _ = get_gmail_config()
+    body = request.get_json(silent=True) or {}
+    target = str(body.get("to") or gmail_user or "").strip()
+    ok, detail = send_via_gmail(
+        target,
+        "AlkiLix · Prueba de conexión con Gmail exitosa",
+        "Hola,\n\nTu conexión de Gmail con AlkiLix funciona correctamente. Ya puedes enviar credenciales, avisos y mensajes directamente desde el sistema.\n\nSaludos,\nAlkiLix",
+    )
+    if not ok:
+        if detail == "NEEDS_CONFIG":
+            return jsonify({"ok": False, "error": "Guarda primero tu correo Gmail y tu Contraseña de aplicación de Google."}), 400
+        return jsonify({"ok": False, "error": detail}), 400
+    return jsonify({"ok": True, "message": detail})
+
+
+@app.route("/api/reset", methods=["POST"])
+def api_reset():
+    init_db(force_reset=True)
+    return jsonify(fetch_full_state())
+
+
+if __name__ == "__main__":
+    init_db()
+    port = int(os.environ.get("PORT", 5000))
+    print(f"AlkiLix (Python + MySQL phpMyAdmin 'alkilix') corriendo en:")
+    print(f"  -> Portal Cliente / Público: http://127.0.0.1:{port}/")
+    print(f"  -> Portal Administración:    http://127.0.0.1:{port}/admin.html")
+    app.run(host="127.0.0.1", port=port, debug=False)

@@ -1,0 +1,24 @@
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Entornos virtuales
+.venv/
+venv/
+env/
+
+# Variables de entorno, tokens y bases de datos locales con credenciales
+.env
+.env.*
+token.json
+credentials.json
+*.db
+*.sqlite
+*.sqlite3
+
+# Archivos temporales de Microsoft Word / Sistema Operativo
+~$*.docx
+~$*.xlsx
+.DS_Store
+Thumbs.db
