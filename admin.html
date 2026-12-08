@@ -482,8 +482,14 @@
       <div class="field-row-2">
         <label class="field">
           <span>Superficie (m²) *</span>
-          <input type="number" name="size" id="modal-room-size" value="16" required>
+          <input type="number" name="size" id="modal-room-size" min="6" value="16" required>
         </label>
+        <label class="field">
+          <span>Capacidad (personas) *</span>
+          <input type="number" name="capacity" id="modal-room-capacity" min="1" max="10" value="1" required>
+        </label>
+      </div>
+      <div class="field-row-2">
         <label class="field">
           <span>Disponibilidad *</span>
           <select name="status" id="modal-room-status">
@@ -493,11 +499,11 @@
             <option value="En mantenimiento">En mantenimiento</option>
           </select>
         </label>
+        <label class="field">
+          <span>Entrada / previsión</span>
+          <input type="text" name="entry" id="modal-room-entry" value="Inmediata">
+        </label>
       </div>
-      <label class="field">
-        <span>Entrada / previsión</span>
-        <input type="text" name="entry" id="modal-room-entry" value="01 dic 2026">
-      </label>
       <div class="field">
         <span>Imagen de la habitación</span>
         <input type="hidden" name="image" id="modal-room-image" value="room-5">

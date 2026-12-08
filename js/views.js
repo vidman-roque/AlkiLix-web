@@ -50,6 +50,9 @@
   }
 
   function roomCard(r) {
+    const cap = Math.max(1, Number(r.capacity) || 1);
+    const capLabel = `${cap} ${cap === 1 ? 'persona' : 'personas'}`;
+    const isAvail = r.status === 'Disponible';
     return `<article class="room-card" data-room-id="${e(r.id)}">
       <div class="room-card-media">
         <a href="#room?room=${e(r.id)}"><img src="${e(roomImg(r.image))}" alt="Habitación ${e(r.name)} en ${e(r.neighborhood)}" loading="lazy"></a>
@@ -62,10 +65,13 @@
           <h3><a href="#room?room=${e(r.id)}">${e(r.name)}</a></h3>
           <div class="room-price"><strong>${euro(r.price)}</strong> <small>/mes</small></div>
         </div>
-        <p class="room-specs">${e(r.size)} m² · Amueblada · Wifi incluido</p>
-        <div class="room-card-footer">
+        <p class="room-specs">${e(r.size)} m² · ${e(capLabel)} · Wifi incluido</p>
+        <div class="room-card-footer" style="gap:8px;flex-wrap:wrap">
           <span class="room-code">HAB. ${e(r.id)}</span>
-          <a class="room-link" href="#room?room=${e(r.id)}">Ver habitación ↗</a>
+          <div style="display:inline-flex;align-items:center;gap:10px;margin-left:auto">
+            <a class="room-link" href="#room?room=${e(r.id)}">Ver detalle ↗</a>
+            ${isAvail ? `<button type="button" class="button small" data-command="open-reserve-room" data-id="${e(r.id)}">Reservar</button>` : ''}
+          </div>
         </div>
       </div>
     </article>`;
@@ -73,13 +79,15 @@
 
   function adminRoomRow(r) {
     const statuses = ['Disponible', 'Reservada', 'Ocupada', 'En mantenimiento'];
+    const cap = Math.max(1, Number(r.capacity) || 1);
+    const capLabel = `${cap} ${cap === 1 ? 'persona' : 'personas'}`;
     return `<tr>
       <td>
         <div class="cell-room">
           <img src="${e(roomImg(r.image))}" alt="${e(r.name)}">
           <div>
             <strong>${e(r.name)} · ${e(r.id)}</strong>
-            <small>${e(r.neighborhood)} · ${e(r.size)} m²</small>
+            <small>${e(r.neighborhood)} · ${e(r.size)} m² · ${e(capLabel)}</small>
           </div>
         </div>
       </td>
@@ -157,7 +165,12 @@
                       <td>${badge(req.status)}</td>
                       <td>${e(req.nextStep)}</td>
                       <td>${e(req.entry)} · ${e(req.stay)}</td>
-                      <td><button type="button" class="btn-link" style="padding:0;font-size:13px" data-command="open-request-detail" data-id="${e(req.id)}">Ver detalle ↗</button></td>
+                      <td>
+                        <div class="actions" style="align-items:center;gap:8px">
+                          <button type="button" class="btn-link" style="padding:0;font-size:13px" data-command="open-request-detail" data-id="${e(req.id)}">Ver detalle ↗</button>
+                          ${rm.status === 'Disponible' ? `<button type="button" class="button small" data-command="open-reserve-room" data-id="${e(rm.id)}">Reservar y pagar</button>` : ''}
+                        </div>
+                      </td>
                     </tr>`;
                   }).join('')}
                 </tbody>
@@ -186,42 +199,151 @@
     }
 
     if (key === 'clientRental') {
-      const tenant = S.data.tenants.find(t => t.userId === u.id || t.correo?.toLowerCase() === u.email?.toLowerCase()) || S.data.tenants[0];
+      const tenant = S.data.tenants.find(t => t.userId === u.id || (t.correo && u.email && t.correo.toLowerCase() === u.email.toLowerCase())) || null;
       const acc = S.getAccountStatus(tenant?.id);
       const activeRental = acc.rentals?.[0] || null;
-      const rm = (u.roomId || tenant?.roomId) ? S.data.rooms.find(r => r.id === (u.roomId || tenant?.roomId)) : null;
+      const assignedRoomId = u.roomId || tenant?.roomId || activeRental?.roomId || null;
+      const rm = assignedRoomId ? S.data.rooms.find(r => r.id === String(assignedRoomId)) : null;
       const clientPendingPeriods = acc.periods.filter(p => p.estado !== 'Pagado' && p.estado !== 'En validación');
       const todayIso = new Date().toISOString().slice(0, 10);
 
+      const availRooms = S.data.rooms.filter(r => r.status === 'Disponible');
+      const preselectedRoom = (stateCtx.reserveRoomId && availRooms.find(r => r.id === String(stateCtx.reserveRoomId))) || availRooms[0] || null;
+      const showReserveSection = !rm || Boolean(stateCtx.showReserveForm) || Boolean(stateCtx.reserveRoomId);
+      const selPrice = preselectedRoom ? Number(preselectedRoom.price) : 200;
+      const selCap = preselectedRoom ? Math.max(1, Number(preselectedRoom.capacity) || 1) : 1;
+
       return `<div class="ws-page-head">
         <div>
-          <h1>Mi alquiler y pagos en Soles (CU-06 / CU-07)</h1>
-          <p>Consulta el mes de inicio y fin de tu facturación, paga por Yape o depósito bancario y descarga tus comprobantes.</p>
+          <h1>Mi alquiler, reservas y pagos en Soles (CU-04 / CU-05 / CU-06 / CU-07)</h1>
+          <p>Reserva una habitación disponible, paga con Yape o Depósito bancario y descarga tus comprobantes PDF.</p>
         </div>
-        <a href="#home" class="button secondary">Explorar catálogo ↗</a>
+        <div class="actions">
+          ${rm && availRooms.length && !showReserveSection ? `<button type="button" class="button" data-command="toggle-client-reserve">Reservar otra habitación +</button>` : ''}
+          <a href="#home" class="button secondary">Explorar catálogo ↗</a>
+        </div>
       </div>
+
       ${rm
         ? `<section class="ws-card" style="margin-bottom:20px">
             <div class="ws-card-head">
               <h2>${e(rm.name)} · Hab. ${e(rm.id)}</h2>
-              ${badge(acc.estadoCuenta)}
+              <div class="actions" style="align-items:center">
+                ${badge(rm.status)}
+                ${badge(acc.estadoCuenta)}
+              </div>
             </div>
             <div class="rental-summary-box">
               <img src="${e(roomImg(rm.image))}" alt="${e(rm.name)}">
               <div>
                 <h3>${e(rm.neighborhood)}, ${e(rm.city || 'Puno')}</h3>
-                <p class="muted-line">${e(rm.address)}</p>
+                <p class="muted-line">${e(rm.address)} · Capacidad máx.: ${Math.max(1, Number(rm.capacity) || 1)} ${Math.max(1, Number(rm.capacity) || 1) === 1 ? 'persona' : 'personas'}</p>
                 <div class="rental-price"><strong>${euro(rm.price)}</strong> <span>/mes</span></div>
                 ${activeRental ? `<p style="margin:6px 0 4px;font-size:13px;color:var(--ink)"><strong>Facturación:</strong> Inicia en <strong>${e(monthYear(activeRental.fechaInicio))}</strong> · Termina en <strong>${e(monthYear(activeRental.fechaVencimiento))}</strong></p>` : ''}
-                <small class="muted-line">Total pagado: ${euro(acc.totalPagado)} · Saldo pendiente: ${euro(acc.totalPendiente)}</small>
+                <small class="muted-line">Total pagado validado: ${euro(acc.totalPagado)} · Saldo pendiente: ${euro(acc.totalPendiente)}</small>
               </div>
             </div>
           </section>`
-        : `<section class="ws-card" style="text-align:center;padding:34px 24px;margin-bottom:20px">
-            <h3>Aún no tienes un alquiler asignado</h3>
-            <p style="margin:8px 0 18px">Cuando la administración registre tu alquiler, verás aquí tu habitación, tus períodos de pago en soles y tus comprobantes.</p>
-            <a href="#home" class="button">Ver habitaciones disponibles</a>
-          </section>`}
+        : ''}
+
+      ${showReserveSection
+        ? `<section class="ws-card" id="client-reserve-pay-section" style="margin-bottom:20px;border-top:3px solid var(--gold)">
+            <div class="ws-card-head">
+              <div>
+                <h2>Reservar y pagar habitación en línea (S/)</h2>
+                <p class="card-sub">Elige tu habitación disponible en Puno, indica cuántas personas la ocuparán y registra tu abono por Yape (<strong>999 000 000</strong>) o Depósito bancario.</p>
+              </div>
+              <span class="badge available">Reserva directa</span>
+            </div>
+            ${availRooms.length
+              ? `<form data-form="client-reserve-pay" class="auth-form">
+                  <div class="field-row-2">
+                    <label class="field">
+                      <span>Habitación disponible *</span>
+                      <select name="roomId" id="client-reserve-room-select" required>
+                        ${availRooms.map(r => {
+                          const c = Math.max(1, Number(r.capacity) || 1);
+                          return `<option value="${e(r.id)}" data-price="${e(r.price)}" data-capacity="${c}" ${preselectedRoom && r.id === preselectedRoom.id ? 'selected' : ''}>Hab. ${e(r.id)} · ${e(r.name)} — ${e(r.neighborhood)} (${euro(r.price)}/mes · Máx. ${c} ${c === 1 ? 'persona' : 'personas'})</option>`;
+                        }).join('')}
+                      </select>
+                    </label>
+                    <label class="field">
+                      <span>Cantidad de ocupantes (personas) *</span>
+                      <input type="number" name="ocupantes" id="client-reserve-ocupantes" min="1" max="${selCap}" value="1" required>
+                      <small id="client-reserve-cap-hint" style="color:var(--muted);font-size:11.5px">Capacidad máxima permitida en esta habitación: ${selCap} ${selCap === 1 ? 'persona' : 'personas'}.</small>
+                    </label>
+                  </div>
+                  <div class="field-row-2">
+                    <label class="field">
+                      <span>Tu DNI (8 dígitos) *</span>
+                      <input type="text" name="dni" maxlength="8" pattern="\\d{8}" placeholder="Ej. 71532115" value="${e(tenant?.dni && /^\d{8}$/.test(tenant.dni) ? tenant.dni : '')}" required>
+                    </label>
+                    <label class="field">
+                      <span>Teléfono / WhatsApp *</span>
+                      <input type="tel" name="phone" placeholder="+51 999 000 000" value="${e(tenant?.telefono || u.phone || '')}" required>
+                    </label>
+                  </div>
+                  <div class="field-row-2">
+                    <label class="field">
+                      <span>Fecha de ingreso *</span>
+                      <input type="date" name="fechaInicio" value="${e(todayIso)}" required>
+                    </label>
+                    <label class="field">
+                      <span>Duración del alquiler *</span>
+                      <select name="meses" required>
+                        <option value="1">1 mes</option>
+                        <option value="3">3 meses</option>
+                        <option value="6" selected>6 meses</option>
+                        <option value="9">9 meses</option>
+                        <option value="12">12 meses</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div class="field-row-2">
+                    <label class="field">
+                      <span>Concepto a pagar para reservar *</span>
+                      <select name="modalidadPago" id="client-reserve-mode-select">
+                        <option value="mes" id="opt-reserve-mes">Primer mes de alquiler (${euro(selPrice)})</option>
+                        <option value="mes_garantia" id="opt-reserve-garantia">Primer mes + Garantía (${euro(selPrice * 2)})</option>
+                      </select>
+                    </label>
+                    <label class="field">
+                      <span>Total a abonar ahora (S/)</span>
+                      <input type="number" name="montoTotalReserva" id="client-reserve-total-input" value="${e(selPrice)}" readonly style="background:var(--mint-soft);font-weight:700">
+                    </label>
+                  </div>
+                  ${paymentMethodPicker(CLIENT_PAYMENT_METHODS, '')}
+                  <div class="pay-details-drawer fade-in" data-pay-drawer hidden style="padding:14px;border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:12px;background:var(--mint-soft);display:flex;flex-direction:column;gap:12px">
+                    <div class="field-row-2">
+                      <label class="field" data-pay-bank-wrap>
+                        <span>Entidad / Banco *</span>
+                        <select name="bancoDeposito">
+                          <option value="Yape - 999 000 000">Yape (999 000 000 · Vidman Roque)</option>
+                          <option value="BCP">Banco de Crédito del Perú (BCP)</option>
+                          <option value="Interbank">Interbank</option>
+                          <option value="BBVA">BBVA</option>
+                          <option value="Banco de la Nación">Banco de la Nación</option>
+                        </select>
+                      </label>
+                      <label class="field" data-pay-op-wrap>
+                        <span>N° de operación / Código Yape *</span>
+                        <input type="text" name="numeroOperacion" placeholder="Ej. YAPE-482910 o DEP-009281" required>
+                      </label>
+                    </div>
+                    <label class="field">
+                      <span>Fecha del pago *</span>
+                      <input type="date" name="fechaPago" value="${e(todayIso)}" required>
+                    </label>
+                    <button type="submit" class="button">Confirmar reserva y enviar pago para validación →</button>
+                  </div>
+                </form>`
+              : `<div style="text-align:center;padding:24px">
+                  <h3>Por el momento no hay habitaciones libres para reserva inmediata</h3>
+                  <p style="margin:8px 0 14px">Revisa el catálogo por si se libera un espacio próximamente.</p>
+                  <a href="#home" class="button secondary">Ir al catálogo</a>
+                </div>`}
+          </section>`
+        : ''}
 
       ${clientPendingPeriods.length
         ? `<section class="ws-card" style="margin-bottom:20px">

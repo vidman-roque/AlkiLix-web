@@ -359,6 +359,7 @@
         <div class="detail-left">
           <div class="specs-strip">
             <span><span id="detail-size">16 m²</span></span>
+            <span><img class="icon" src="assets/icons/users.svg" alt=""> <span id="detail-capacity">1 persona</span></span>
             <span><img class="icon" src="assets/icons/bed.svg" alt=""> <span id="detail-bed">Cama doble</span></span>
             <span><span id="detail-orientation">Exterior</span></span>
             <span>Wifi incluido</span>
@@ -397,7 +398,7 @@
                 <strong>3 meses</strong>
               </div>
             </div>
-            <p>Una persona por habitación · No se permite fumar · Sin mascotas</p>
+            <p id="detail-capacity-rule">Hasta 1 persona por habitación · No se permite fumar · Sin mascotas</p>
             <p>Luz y gas según consumo (aprox. S/ 35/mes). Sin comisión de agencia.</p>
           </section>
 
@@ -418,6 +419,12 @@
             <span id="detail-side-badge" class="badge available">Disponible</span>
           </div>
           <p class="detail-entry-line" id="detail-entry-text">Entrada desde el 1 de diciembre de 2026</p>
+
+          <div id="detail-reserve-box" style="margin:14px 0 18px;padding:14px;border-radius:12px;background:var(--mint);border:1px solid var(--gold);display:flex;flex-direction:column;gap:8px">
+            <strong style="font-size:13.5px;color:var(--ink)">¿Listo para asegurar tu habitación?</strong>
+            <small style="color:var(--muted);line-height:1.4">Reserva en línea pagando con Yape o Depósito bancario desde tu Portal de Cliente.</small>
+            <button type="button" class="button full-width" id="detail-reserve-btn" data-command="open-reserve-room" data-id="101">Reservar y pagar ahora →</button>
+          </div>
 
           <div class="detail-form-intro">
             <h3>¿Te imaginas aquí?</h3>
@@ -1251,8 +1258,14 @@
       <div class="field-row-2">
         <label class="field">
           <span>Superficie (m²) *</span>
-          <input type="number" name="size" id="modal-room-size" value="16" required>
+          <input type="number" name="size" id="modal-room-size" min="6" value="16" required>
         </label>
+        <label class="field">
+          <span>Capacidad (personas) *</span>
+          <input type="number" name="capacity" id="modal-room-capacity" min="1" max="10" value="1" required>
+        </label>
+      </div>
+      <div class="field-row-2">
         <label class="field">
           <span>Disponibilidad *</span>
           <select name="status" id="modal-room-status">
@@ -1262,11 +1275,11 @@
             <option value="En mantenimiento">En mantenimiento</option>
           </select>
         </label>
+        <label class="field">
+          <span>Entrada / previsión</span>
+          <input type="text" name="entry" id="modal-room-entry" value="Inmediata">
+        </label>
       </div>
-      <label class="field">
-        <span>Entrada / previsión</span>
-        <input type="text" name="entry" id="modal-room-entry" value="01 dic 2026">
-      </label>
       <div class="field">
         <span>Imagen de la habitación</span>
         <input type="hidden" name="image" id="modal-room-image" value="room-5">

@@ -106,6 +106,7 @@ SEED_DATA = {
             "address": "Av. Floral, cerca a la UNA Puno · Puno · Habitación 101",
             "price": 200.00,
             "size": 14,
+            "capacity": 1,
             "bed": "Cama plaza y media",
             "orientation": "Exterior",
             "status": "Disponible",
@@ -126,6 +127,7 @@ SEED_DATA = {
             "address": "Av. Sesquicentenario, frente a la UNA Puno · Puno · Habitación 102",
             "price": 240.00,
             "size": 15,
+            "capacity": 2,
             "bed": "Cama doble",
             "orientation": "Exterior",
             "status": "Disponible",
@@ -146,6 +148,7 @@ SEED_DATA = {
             "address": "Barrio San José, cerca a la UNA Puno · Puno · Habitación 103",
             "price": 220.00,
             "size": 14,
+            "capacity": 1,
             "bed": "Cama plaza y media",
             "orientation": "Interior luminosa",
             "status": "Disponible",
@@ -166,6 +169,7 @@ SEED_DATA = {
             "address": "Av. Floral, zona universitaria · Puno · Habitación 104",
             "price": 280.00,
             "size": 18,
+            "capacity": 2,
             "bed": "Cama doble",
             "orientation": "Exterior",
             "status": "Disponible",
@@ -284,6 +288,9 @@ def init_db(force_reset: bool = False):
         if not cur.fetchone():
             cur.execute("ALTER TABLE `solicitud_contacto` ADD COLUMN `respuesta_admin` TEXT AFTER `fecha_visita`;")
         cur.execute("ALTER TABLE `habitacion` MODIFY COLUMN `imagen` VARCHAR(255) NOT NULL DEFAULT 'room-5';")
+        cur.execute("SHOW COLUMNS FROM `habitacion` LIKE 'capacidad_personas';")
+        if not cur.fetchone():
+            cur.execute("ALTER TABLE `habitacion` ADD COLUMN `capacidad_personas` INT NOT NULL DEFAULT 1 AFTER `superficie`;")
         cur.execute("SHOW COLUMNS FROM `configuracion` LIKE 'gmail_user';")
         if not cur.fetchone():
             cur.execute("ALTER TABLE `configuracion` ADD COLUMN `gmail_user` VARCHAR(160) NOT NULL DEFAULT '' AFTER `correo`;")
@@ -335,10 +342,10 @@ def seed_database(cur):
             """
             REPLACE INTO `habitacion` (
                 `numero`, `nombre`, `titular`, `ubicacion`, `ciudad`, `direccion`,
-                `precio_mensual`, `superficie`, `cama`, `orientacion`, `estado`,
+                `precio_mensual`, `superficie`, `capacidad_personas`, `cama`, `orientacion`, `estado`,
                 `entrada`, `entrada_completa`, `imagen`, `guardada`, `metro`,
                 `descripcion1`, `descripcion2`
-            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             """,
             (
                 r["id"],
@@ -349,6 +356,7 @@ def seed_database(cur):
                 r["address"],
                 r["price"],
                 r["size"],
+                r.get("capacity", 1),
                 r["bed"],
                 r["orientation"],
                 r["status"],
@@ -438,6 +446,7 @@ def fetch_full_state():
                 "address": row["direccion"],
                 "price": float(row["precio_mensual"]),
                 "size": int(row["superficie"]),
+                "capacity": int(row.get("capacidad_personas") or 1),
                 "bed": row["cama"],
                 "orientation": row["orientacion"],
                 "status": row["estado"],
@@ -955,6 +964,9 @@ def api_save_room():
     if price < 200:
         return jsonify({"ok": False, "error": "El precio mensual de la habitación debe ser desde S/ 200."}), 400
     size = int(body.get("size") or 16)
+    capacity = int(body.get("capacity") or 1)
+    if capacity < 1:
+        return jsonify({"ok": False, "error": "La capacidad de la habitación debe ser de al menos 1 persona."}), 400
     status = str(body.get("status") or "Disponible").strip()
     entry = str(body.get("entry") or "Inmediata").strip()
     image = str(body.get("image") or "room-5").strip() or "room-5"
@@ -967,20 +979,20 @@ def api_save_room():
                 """
                 UPDATE `habitacion`
                 SET `nombre` = %s, `ubicacion` = %s, `precio_mensual` = %s,
-                    `superficie` = %s, `estado` = %s, `entrada` = %s, `imagen` = %s
+                    `superficie` = %s, `capacidad_personas` = %s, `estado` = %s, `entrada` = %s, `imagen` = %s
                 WHERE `numero` = %s;
                 """,
-                (name, hood, price, size, status, entry, image, room_id),
+                (name, hood, price, size, capacity, status, entry, image, room_id),
             )
         else:
             cur.execute(
                 """
                 INSERT INTO `habitacion` (
                     `numero`, `nombre`, `titular`, `ubicacion`, `ciudad`, `direccion`,
-                    `precio_mensual`, `superficie`, `cama`, `orientacion`, `estado`,
+                    `precio_mensual`, `superficie`, `capacidad_personas`, `cama`, `orientacion`, `estado`,
                     `entrada`, `entrada_completa`, `imagen`, `guardada`, `metro`,
                     `descripcion1`, `descripcion2`
-                ) VALUES (%s, %s, %s, %s, 'Puno', %s, %s, %s, 'Cama doble', 'Exterior', %s, %s, %s, %s, 0, 'Conexión cercana de transporte', %s, %s)
+                ) VALUES (%s, %s, %s, %s, 'Puno', %s, %s, %s, %s, %s, 'Exterior', %s, %s, %s, %s, 0, 'Conexión cercana de transporte', %s, %s)
                 """,
                 (
                     room_id,
@@ -990,12 +1002,14 @@ def api_save_room():
                     f"Jr. Universitario, {hood} · Puno · Habitación {room_id}",
                     price,
                     size,
+                    capacity,
+                    "Cama doble" if capacity >= 2 else "Cama plaza y media",
                     status,
                     entry,
                     entry,
                     image,
-                    "Habitación exterior luminosa, completamente equipada con cama doble, armario y zona de estudio.",
-                    "Ubicada en un piso tranquilo y bien comunicado, con limpieza de zonas comunes y wifi de alta velocidad incluidos.",
+                    f"Habitación exterior luminosa para hasta {capacity} {'persona' if capacity == 1 else 'personas'}, equipada con cama, armario y zona de estudio.",
+                    "Ubicada en un piso tranquilo y bien comunicado en Puno, con limpieza de zonas comunes y wifi de alta velocidad incluidos.",
                 ),
             )
     conn.close()
@@ -1266,6 +1280,22 @@ def api_validate_payment(payment_id):
         cur.execute("UPDATE `pago` SET `estado_validacion` = %s WHERE `id_pago` = %s;", (new_status, payment_id))
         if new_status == "Validado":
             cur.execute("UPDATE `periodo_pago` SET `estado` = 'Pagado' WHERE `id_periodo` = %s;", (pay["id_periodo"],))
+            cur.execute(
+                """
+                SELECT a.`habitacion_numero`, a.`fecha_vencimiento`
+                FROM `periodo_pago` pp
+                JOIN `alquiler` a ON a.`id_alquiler` = pp.`id_alquiler`
+                WHERE pp.`id_periodo` = %s
+                LIMIT 1;
+                """,
+                (pay["id_periodo"],),
+            )
+            rel_alq = cur.fetchone()
+            if rel_alq and rel_alq.get("habitacion_numero"):
+                cur.execute(
+                    "UPDATE `habitacion` SET `estado` = 'Ocupada', `entrada` = %s WHERE `numero` = %s AND `estado` IN ('Reservada', 'Disponible');",
+                    (f"Fin: {rel_alq['fecha_vencimiento']}", rel_alq["habitacion_numero"]),
+                )
             cur.execute("SELECT `id_comprobante` FROM `comprobante_pago` WHERE `id_pago` = %s;", (payment_id,))
             if not cur.fetchone():
                 cur.execute("SELECT * FROM `inquilino` WHERE `codigo_inquilino` = %s;", (pay["codigo_inquilino"],))
@@ -1283,6 +1313,144 @@ def api_validate_payment(payment_id):
             cur.execute("UPDATE `periodo_pago` SET `estado` = 'Pendiente' WHERE `id_periodo` = %s;", (pay["id_periodo"],))
     conn.close()
     return jsonify({"ok": True, "paymentId": payment_id, "status": new_status, "state": fetch_full_state()})
+
+
+@app.route("/api/client/reserve-pay", methods=["POST"])
+def api_client_reserve_pay():
+    """Flujo completo de Reservar y Pagar desde el Portal del Cliente (CU-04 + CU-05)."""
+    body = request.get_json(silent=True) or {}
+    user_id = str(body.get("userId") or "").strip()
+    name = str(body.get("name") or "").strip()
+    email = str(body.get("email") or "").strip().lower()
+    phone = str(body.get("phone") or "999000000").strip()
+    dni = str(body.get("dni") or "").strip()
+    room_id = str(body.get("roomId") or "").strip()
+    ocupantes = int(body.get("ocupantes") or 1)
+    start_str = str(body.get("fechaInicio") or date.today().isoformat()).strip()
+    meses = max(1, min(24, int(body.get("meses") or 6)))
+    modalidad = str(body.get("modalidadPago") or "mes").strip()
+    method = str(body.get("medioPago") or "").strip()
+    bank = str(body.get("bancoDeposito") or "").strip()
+    operation = str(body.get("numeroOperacion") or "").strip()
+    pay_date = str(body.get("fechaPago") or date.today().isoformat()).strip()
+
+    if not room_id:
+        return jsonify({"ok": False, "error": "Selecciona una habitación disponible."}), 400
+    if not dni.isdigit() or len(dni) != 8:
+        return jsonify({"ok": False, "error": "Ingresa un DNI válido de 8 dígitos numéricos."}), 400
+    if not method:
+        return jsonify({"ok": False, "error": "Selecciona una forma de pago (Yape o Depósito bancario)."}), 400
+    if not operation:
+        return jsonify({"ok": False, "error": "Ingresa el número de operación o código de aprobación."}), 400
+
+    try:
+        start_dt = datetime.strptime(start_str[:10], "%Y-%m-%d").date()
+    except Exception:
+        start_dt = date.today()
+        start_str = start_dt.isoformat()
+    end_total_months = (start_dt.year * 12 + (start_dt.month - 1)) + meses
+    end_year = end_total_months // 12
+    end_month = (end_total_months % 12) + 1
+    end_dt = date(end_year, end_month, min(start_dt.day, 28))
+    end_str = end_dt.isoformat()
+
+    conn = get_connection()
+    with conn.cursor() as cur:
+        cur.execute("SELECT * FROM `habitacion` WHERE `numero` = %s LIMIT 1;", (room_id,))
+        rm = cur.fetchone()
+        if not rm or rm["estado"] != "Disponible":
+            conn.close()
+            return jsonify({"ok": False, "error": "La habitación seleccionada ya no se encuentra disponible."}), 400
+
+        max_cap = int(rm.get("capacidad_personas") or 1)
+        if ocupantes < 1 or ocupantes > max_cap:
+            conn.close()
+            return jsonify({"ok": False, "error": f"Esta habitación admite como máximo {max_cap} {'persona' if max_cap == 1 else 'personas'}."}), 400
+
+        room_price = float(rm["precio_mensual"])
+        deposit = room_price
+        paid_amount = round(room_price * 2, 2) if modalidad == "mes_garantia" else round(room_price, 2)
+
+        # 1. Localizar o crear registro de inquilino del cliente
+        cur.execute(
+            "SELECT * FROM `inquilino` WHERE LOWER(`correo`) = %s OR `dni` = %s LIMIT 1;",
+            (email, dni),
+        )
+        inq = cur.fetchone()
+        if inq:
+            tenant_id = inq["codigo_inquilino"]
+            cur.execute(
+                "UPDATE `inquilino` SET `nombres` = %s, `dni` = %s, `telefono` = %s, `correo` = %s, `habitacion_numero` = %s WHERE `codigo_inquilino` = %s;",
+                (name or inq["nombres"], dni, phone or inq["telefono"], email or inq["correo"], room_id, tenant_id),
+            )
+        else:
+            cur.execute(
+                """
+                INSERT INTO `inquilino` (`nombres`, `dni`, `telefono`, `correo`, `habitacion_numero`)
+                VALUES (%s, %s, %s, %s, %s)
+                """,
+                (name or "Cliente AlkiLix", dni, phone, email, room_id),
+            )
+            tenant_id = cur.lastrowid
+
+        # 2. Vincular habitación al usuario autenticado
+        valid_uid = "u-vidman-admin"
+        if user_id:
+            cur.execute("SELECT `id_usuario` FROM `usuario` WHERE `id_usuario` = %s LIMIT 1;", (user_id,))
+            if cur.fetchone():
+                valid_uid = user_id
+                cur.execute("UPDATE `usuario` SET `habitacion_id` = %s, `telefono` = %s WHERE `id_usuario` = %s;", (room_id, phone, user_id))
+        if email:
+            cur.execute("UPDATE `usuario` SET `habitacion_id` = %s WHERE LOWER(`correo`) = %s;", (room_id, email))
+
+        # 3. Crear contrato de alquiler y sus períodos mensuales
+        cur.execute(
+            """
+            INSERT INTO `alquiler` (`codigo_propietario`, `codigo_inquilino`, `habitacion_numero`, `fecha_inicio`, `fecha_vencimiento`, `monto_mensual`, `monto_garantia`, `estado`)
+            VALUES (1, %s, %s, %s, %s, %s, %s, 'Vigente')
+            """,
+            (tenant_id, room_id, start_str, end_str, room_price, deposit),
+        )
+        rental_id = cur.lastrowid
+        generate_monthly_periods(cur, rental_id, start_str, end_str, room_price)
+
+        # 4. Registrar el pago inicial del primer período (Pendiente de validación por Superadmin)
+        cur.execute(
+            "SELECT `id_periodo` FROM `periodo_pago` WHERE `id_alquiler` = %s ORDER BY `id_periodo` ASC LIMIT 1;",
+            (rental_id,),
+        )
+        first_period = cur.fetchone()
+        payment_id = None
+        if first_period:
+            pid = first_period["id_periodo"]
+            cur.execute(
+                """
+                INSERT INTO `pago` (`id_periodo`, `codigo_inquilino`, `id_usuario`, `monto_pagado`, `fecha_pago`, `medio_pago`, `banco_deposito`, `numero_operacion`, `estado_validacion`)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'Pendiente de validación')
+                """,
+                (pid, tenant_id, valid_uid, paid_amount, pay_date, method, bank or method, operation),
+            )
+            payment_id = cur.lastrowid
+            cur.execute("UPDATE `periodo_pago` SET `estado` = 'En validación' WHERE `id_periodo` = %s;", (pid,))
+
+        # 5. Marcar la habitación como Reservada hasta que el Superadmin valide el abono
+        cur.execute(
+            "UPDATE `habitacion` SET `estado` = 'Reservada', `entrada` = %s WHERE `numero` = %s;",
+            (f"Reservada ({ocupantes} {'pers.' if ocupantes == 1 else 'pers.'})", room_id),
+        )
+
+        # 6. Actualizar cualquier solicitud previa del cliente sobre esta habitación
+        if email:
+            cur.execute(
+                """
+                UPDATE `solicitud_contacto`
+                SET `estado` = 'Cerrada', `proximo_paso` = 'Habitación reservada y pago en validación', `atendida` = 1
+                WHERE LOWER(`correo`) = %s AND `habitacion_numero` = %s AND `estado` != 'Cerrada';
+                """,
+                (email, room_id),
+            )
+    conn.close()
+    return jsonify({"ok": True, "rentalId": rental_id, "paymentId": payment_id, "state": fetch_full_state()})
 
 
 # CU-08: Registrar Observación (sobre Habitación o Inquilino)

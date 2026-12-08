@@ -18,6 +18,9 @@
   let searchQuery = '';
   let searchCategory = '';
   let editingRoomMode = false;
+  let reserveRoomId = '';
+  let showReserveForm = false;
+  let pendingReserveRoomId = '';
   let toastTimer;
 
   const ADMIN_SEEN_KEY = 'alkilix.admin.notifs.seen.v1';
@@ -132,11 +135,15 @@
     }
     const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
 
+    const cap = Math.max(1, Number(r.capacity) || 1);
+    const capText = `${cap} ${cap === 1 ? 'persona' : 'personas'}`;
     setText('detail-neighborhood', r.neighborhood);
     setText('detail-crumb-name', r.name);
     setText('detail-headline', r.headline || `${r.name}, luz para tu día a día`);
     setText('detail-address', r.address);
     setText('detail-size', `${r.size} m²`);
+    setText('detail-capacity', capText);
+    setText('detail-capacity-rule', `Hasta ${capText} por habitación · No se permite fumar · Sin mascotas`);
     setText('detail-bed', r.bed || 'Cama doble');
     setText('detail-orientation', r.orientation || 'Exterior');
     setText('detail-desc-1', r.description1);
@@ -167,6 +174,11 @@
 
     const roomInput = document.getElementById('request-room-id');
     if (roomInput) roomInput.value = r.id;
+
+    const resBox = document.getElementById('detail-reserve-box');
+    const resBtn = document.getElementById('detail-reserve-btn');
+    if (resBox) resBox.hidden = r.status !== 'Disponible';
+    if (resBtn) resBtn.setAttribute('data-id', r.id);
 
     /* CU-11 Flujo Alternativo A1: Habitación no disponible */
     const reqForm = document.querySelector('form[data-form="room-request"]');
@@ -354,10 +366,10 @@
         : 'Explora el catálogo para guardar favoritas';
     }
 
-    const tenant = S.data.tenants.find(t => t.userId === u.id || t.correo?.toLowerCase() === u.email?.toLowerCase()) || S.data.tenants[0];
+    const tenant = S.data.tenants.find(t => t.userId === u.id || (t.correo && u.email && t.correo.toLowerCase() === u.email.toLowerCase())) || null;
     const acc = S.getAccountStatus(tenant?.id);
-    const activeRoomId = u.roomId || tenant?.roomId;
-    const activeRoom = activeRoomId ? S.data.rooms.find(r => r.id === activeRoomId) : null;
+    const activeRoomId = u.roomId || tenant?.roomId || acc.rentals?.[0]?.roomId || null;
+    const activeRoom = activeRoomId ? S.data.rooms.find(r => r.id === String(activeRoomId)) : null;
 
     const kpiCards = document.querySelectorAll('#view-client .kpi-card');
     if (kpiCards[2]) {
@@ -425,9 +437,10 @@
           <h2>Mi alquiler actual</h2>
           <span class="badge occupied">Sin asignar</span>
         </div>
-        <p class="muted-line" style="margin:14px 0 18px">Aún no tienes un alquiler activo asociado a tu cuenta.</p>
+        <p class="muted-line" style="margin:14px 0 18px">Aún no tienes un alquiler activo asociado a tu cuenta. Puedes reservar una habitación disponible y pagar en línea.</p>
         <div class="actions">
-          <a href="#home" class="button secondary small">Explorar habitaciones</a>
+          <button type="button" class="button small" data-command="open-reserve-room">Reservar y pagar habitación →</button>
+          <a href="#home" class="button secondary small">Explorar catálogo</a>
         </div>`;
       }
     }
@@ -869,7 +882,7 @@
     if (!isAdmin) {
       if (['clientRequests', 'clientSaved', 'clientRental', 'clientProfile'].includes(currentKey)) {
         viewExtra.hidden = false;
-        viewExtra.innerHTML = V.renderExtraView(currentKey, { accountTenantId, searchQuery, searchCategory });
+        viewExtra.innerHTML = V.renderExtraView(currentKey, { accountTenantId, searchQuery, searchCategory, reserveRoomId, showReserveForm });
         animate(viewExtra);
       } else if (viewClient) {
         viewClient.hidden = false;
@@ -945,7 +958,7 @@
           </div>
           <div style="font-size:13px;font-weight:700;color:var(--ink);margin-top:2px">${euro(rm.price)} /mes · Garantía: ${euro(rm.price)}</div>
           <div style="font-size:12px;color:var(--muted)">${e(rm.address || `${rm.neighborhood}, ${rm.city || 'Puno'}`)}</div>
-          <div style="font-size:12px;color:var(--muted)">${e(rm.size)} m² · ${e(rm.bed || 'Cama doble')} · ${e(rm.orientation || 'Exterior')} · Amueblada · Wifi incluido</div>
+          <div style="font-size:12px;color:var(--muted)">${e(rm.size)} m² · Máx. ${Math.max(1, Number(rm.capacity) || 1)} ${Math.max(1, Number(rm.capacity) || 1) === 1 ? 'persona' : 'personas'} · ${e(rm.bed || 'Cama doble')} · ${e(rm.orientation || 'Exterior')} · Wifi incluido</div>
           <div style="font-size:11.5px;color:var(--muted)">${e(rm.metro || 'Cerca a la UNA Puno')}</div>
         </div>
       </div>
@@ -970,6 +983,7 @@
       </div>
 
       <div class="actions" style="justify-content:flex-end">
+        ${rm.status === 'Disponible' ? `<button type="button" class="button small" data-command="open-reserve-room" data-id="${e(rm.id)}">Reservar y pagar →</button>` : ''}
         <a href="#room?room=${e(rm.id)}" class="button secondary small" data-command="close-request-detail-link" data-room="${e(rm.id)}">Ver página de habitación ↗</a>
         <button type="button" class="button small" data-command="close-request-detail-modal">Cerrar</button>
       </div>
@@ -1228,6 +1242,8 @@
         document.getElementById('modal-room-name').value = '';
         const priceEl = document.getElementById('modal-room-price');
         if (priceEl) priceEl.value = '200';
+        const capEl = document.getElementById('modal-room-capacity');
+        if (capEl) capEl.value = '1';
         const imgHidden = document.getElementById('modal-room-image');
         const imgPrev = document.getElementById('modal-room-image-preview');
         const imgFile = document.getElementById('modal-room-image-file');
@@ -1253,6 +1269,8 @@
         document.getElementById('modal-room-hood').value = rm.neighborhood;
         document.getElementById('modal-room-price').value = rm.price;
         document.getElementById('modal-room-size').value = rm.size;
+        const editCapEl = document.getElementById('modal-room-capacity');
+        if (editCapEl) editCapEl.value = Math.max(1, Number(rm.capacity) || 1);
         document.getElementById('modal-room-status').value = rm.status;
         document.getElementById('modal-room-entry').value = rm.entry;
         const imgHidden = document.getElementById('modal-room-image');
@@ -1271,6 +1289,33 @@
       case 'close-room-modal':
         document.getElementById('room-modal')?.close();
         break;
+      case 'open-reserve-room': {
+        document.getElementById('request-detail-modal')?.close();
+        const targetRoomId = cmdBtn.getAttribute('data-id') || '';
+        const u = S.user();
+        if (!u) {
+          pendingReserveRoomId = targetRoomId;
+          toast('Inicia sesión o crea tu cuenta de cliente para reservar y pagar esta habitación.');
+          go('login');
+          break;
+        }
+        if (u.role === 'admin' || u.role === 'superadmin' || u.id === 'u-vidman-admin') {
+          go('rentals');
+          toast('Desde aquí puedes registrar el alquiler directamente como Superadmin.');
+          break;
+        }
+        reserveRoomId = targetRoomId;
+        showReserveForm = true;
+        go('clientRental');
+        setTimeout(() => document.getElementById('client-reserve-pay-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+        break;
+      }
+      case 'toggle-client-reserve': {
+        showReserveForm = true;
+        render();
+        setTimeout(() => document.getElementById('client-reserve-pay-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+        break;
+      }
       case 'delete-user': {
         const userId = cmdBtn.getAttribute('data-id');
         const removed = S.deleteUser(userId);
@@ -1363,8 +1408,8 @@
       }
       case 'export-rooms':
         exportCsv('alkilix-habitaciones.csv', [
-          ['Código', 'Nombre', 'Barrio', 'Precio S/', 'Superficie m2', 'Disponibilidad', 'Entrada'],
-          ...S.data.rooms.map(r => [r.id, r.name, r.neighborhood, r.price, r.size, r.status, r.entry])
+          ['Código', 'Nombre', 'Barrio', 'Precio S/', 'Superficie m2', 'Capacidad (personas)', 'Disponibilidad', 'Entrada'],
+          ...S.data.rooms.map(r => [r.id, r.name, r.neighborhood, r.price, r.size, Math.max(1, Number(r.capacity) || 1), r.status, r.entry])
         ]);
         break;
       case 'export-requests':
@@ -1416,7 +1461,7 @@
           `• Precio mensual: S/ ${rm.price} /mes (Garantía: S/ ${rm.price})`,
           `• Ubicación: ${rm.address || `${rm.neighborhood}, ${rm.city || 'Puno'}`}`,
           `• Referencia: ${rm.metro || 'Cerca a la UNA Puno'}`,
-          `• Características: ${rm.size} m² · ${rm.bed || 'Cama doble'} · ${rm.orientation || 'Exterior'} · Amueblada · Wifi incluido`,
+          `• Características: ${rm.size} m² · Capacidad máx.: ${Math.max(1, Number(rm.capacity) || 1)} ${Math.max(1, Number(rm.capacity) || 1) === 1 ? 'persona' : 'personas'} · ${rm.bed || 'Cama doble'} · ${rm.orientation || 'Exterior'} · Amueblada · Wifi incluido`,
           `• Descripción: ${rm.description1 || ''} ${rm.description2 || ''}`.trim(),
           visitBlock,
           `Contacto directo: ${contactPhone} · ${contactEmail}`,
@@ -1629,6 +1674,29 @@
       if (amount && amountInput) amountInput.value = amount;
       return;
     }
+    if (event.target.id === 'client-reserve-room-select' || event.target.id === 'client-reserve-mode-select') {
+      const roomSel = document.getElementById('client-reserve-room-select');
+      const modeSel = document.getElementById('client-reserve-mode-select');
+      const opt = roomSel?.selectedOptions?.[0];
+      if (opt) {
+        const pr = Number(opt.getAttribute('data-price') || 200);
+        const cp = Math.max(1, Number(opt.getAttribute('data-capacity') || 1));
+        const ocInput = document.getElementById('client-reserve-ocupantes');
+        const capHint = document.getElementById('client-reserve-cap-hint');
+        const optMes = document.getElementById('opt-reserve-mes');
+        const optGar = document.getElementById('opt-reserve-garantia');
+        const totInput = document.getElementById('client-reserve-total-input');
+        if (ocInput) {
+          ocInput.max = String(cp);
+          if (Number(ocInput.value) > cp) ocInput.value = String(cp);
+        }
+        if (capHint) capHint.textContent = `Capacidad máxima permitida en esta habitación: ${cp} ${cp === 1 ? 'persona' : 'personas'}.`;
+        if (optMes) optMes.textContent = `Primer mes de alquiler (${euro(pr)})`;
+        if (optGar) optGar.textContent = `Primer mes + Garantía (${euro(pr * 2)})`;
+        if (totInput) totInput.value = String(modeSel?.value === 'mes_garantia' ? pr * 2 : pr);
+      }
+      return;
+    }
     if (event.target.id === 'client-payment-period-select') {
       const opt = event.target.selectedOptions?.[0];
       const amount = opt?.getAttribute('data-amount');
@@ -1730,7 +1798,14 @@
         }
         const isAdm = u.role === 'superadmin' || u.role === 'admin' || u.id === 'u-vidman-admin';
         toast(`Bienvenido/a, ${u.name} (${u.id === 'u-vidman-admin' ? 'Superadmin' : isAdm ? 'Administrador' : 'Cliente'}).`);
-        go(isAdm ? 'rooms' : 'client');
+        if (!isAdm && pendingReserveRoomId) {
+          reserveRoomId = pendingReserveRoomId;
+          showReserveForm = true;
+          pendingReserveRoomId = '';
+          go('clientRental');
+        } else {
+          go(isAdm ? 'rooms' : 'client');
+        }
         break;
       }
       case 'register': {
@@ -1744,7 +1819,26 @@
         }
         const u = await S.register(values);
         toast(`Cuenta creada para ${u.name}. ¡Bienvenido/a a AlkiLix!`);
-        go('client');
+        if (pendingReserveRoomId) {
+          reserveRoomId = pendingReserveRoomId;
+          showReserveForm = true;
+          pendingReserveRoomId = '';
+          go('clientRental');
+        } else {
+          go('client');
+        }
+        break;
+      }
+      case 'client-reserve-pay': {
+        const res = await S.reserveAndPayRoom(values);
+        if (res && res.ok === false) {
+          toast(res.error || 'No se pudo completar la reserva.');
+          return;
+        }
+        showReserveForm = false;
+        reserveRoomId = '';
+        toast('¡Habitación reservada! Tu pago fue enviado para validación administrativa.');
+        render();
         break;
       }
       case 'update-request-status': {

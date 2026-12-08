@@ -1,8 +1,8 @@
 /* Estado de AlkiLix alineado con el Documento de Diseño, Documento de Análisis y ERS (CU-01 a CU-15). */
 (() => {
   'use strict';
-  const KEY = 'alkilix.clean.v5';
-  const SESSION = 'alkilix.clean.session.v5';
+  const KEY = 'alkilix.clean.v6';
+  const SESSION = 'alkilix.clean.session.v6';
   const clone = value => JSON.parse(JSON.stringify(value));
   const uid = prefix => `${prefix}-${Date.now().toString(36).toUpperCase().slice(-4)}`;
   const MONTHS_ES = ['', 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
@@ -50,6 +50,7 @@
         address: 'Av. Floral, cerca a la UNA Puno · Puno · Habitación 101',
         price: 200,
         size: 14,
+        capacity: 1,
         bed: 'Cama plaza y media',
         orientation: 'Exterior',
         status: 'Disponible',
@@ -70,6 +71,7 @@
         address: 'Av. Sesquicentenario, frente a la UNA Puno · Puno · Habitación 102',
         price: 240,
         size: 15,
+        capacity: 2,
         bed: 'Cama doble',
         orientation: 'Exterior',
         status: 'Disponible',
@@ -90,6 +92,7 @@
         address: 'Barrio San José, cerca a la UNA Puno · Puno · Habitación 103',
         price: 220,
         size: 14,
+        capacity: 1,
         bed: 'Cama plaza y media',
         orientation: 'Interior luminosa',
         status: 'Disponible',
@@ -110,6 +113,7 @@
         address: 'Av. Floral, zona universitaria · Puno · Habitación 104',
         price: 280,
         size: 18,
+        capacity: 2,
         bed: 'Cama doble',
         orientation: 'Exterior',
         status: 'Disponible',
@@ -428,6 +432,7 @@
       if (!numPrice || numPrice < 200) {
         return { ok: false, error: 'El precio mensual de la habitación debe ser desde S/ 200.' };
       }
+      const numCap = Math.max(1, Number(values.capacity) || 1);
       const dup = data.rooms.find(r => r.id === roomId);
       if (dup && !isEditing) {
         return { ok: false, error: 'La habitación ya se encuentra registrada' };
@@ -440,6 +445,7 @@
             neighborhood: values.neighborhood || existing.neighborhood,
             price: Number(values.price) || existing.price,
             size: Number(values.size) || existing.size,
+            capacity: numCap,
             status: values.status || existing.status,
             entry: values.entry || existing.entry,
             image: values.image || existing.image
@@ -456,7 +462,8 @@
           address: `Jr. Universitario, ${values.neighborhood || 'Av. Floral'} · Puno · Habitación ${id}`,
           price: Number(values.price) || 200,
           size: Number(values.size) || 16,
-          bed: 'Cama doble',
+          capacity: numCap,
+          bed: numCap >= 2 ? 'Cama doble' : 'Cama plaza y media',
           orientation: 'Exterior',
           status: values.status || 'Disponible',
           entry: values.entry || 'Inmediata',
@@ -705,7 +712,17 @@
         pay.estadoValidacion = status;
         const per = d.periods.find(p => Number(p.id) === Number(pay.periodId));
         if (status === 'Validado') {
-          if (per) per.estado = 'Pagado';
+          if (per) {
+            per.estado = 'Pagado';
+            const relRental = d.rentals.find(a => Number(a.id) === Number(per.rentalId));
+            if (relRental) {
+              const relRoom = d.rooms.find(r => r.id === String(relRental.roomId));
+              if (relRoom && (relRoom.status === 'Reservada' || relRoom.status === 'Disponible')) {
+                relRoom.status = 'Ocupada';
+                relRoom.entry = `Fin: ${relRental.fechaVencimiento}`;
+              }
+            }
+          }
           const hasReceipt = d.receipts.some(r => Number(r.paymentId) === Number(pay.id));
           if (!hasReceipt) {
             const correlativo = d.receipts.filter(c => c.serie === 'B001').length + 1;
@@ -732,11 +749,155 @@
       if (remote && remote.ok === false) return remote;
       return { ok: true };
     },
+    /* Reserva y pago directo desde Portal Cliente (CU-04 + CU-05) */
+    async reserveAndPayRoom(values) {
+      const currentUser = user() || data.users.find(u => u.role === 'client') || data.users[0];
+      const roomId = String(values.roomId || '').trim();
+      const dni = String(values.dni || '').trim();
+      const phone = String(values.phone || currentUser?.phone || '999000000').trim();
+      const ocupantes = Math.max(1, Number(values.ocupantes) || 1);
+      const fechaInicio = String(values.fechaInicio || new Date().toISOString().slice(0, 10)).trim();
+      const meses = Math.max(1, Math.min(24, Number(values.meses) || 6));
+      const modalidadPago = String(values.modalidadPago || 'mes').trim();
+      const medioPago = String(values.medioPago || '').trim();
+      const bancoDeposito = String(values.bancoDeposito || '').trim();
+      const numeroOperacion = String(values.numeroOperacion || '').trim();
+      const fechaPago = String(values.fechaPago || new Date().toISOString().slice(0, 10)).trim();
+
+      if (!roomId) return { ok: false, error: 'Selecciona una habitación disponible.' };
+      if (!/^\d{8}$/.test(dni)) return { ok: false, error: 'Ingresa un DNI válido de 8 dígitos numéricos.' };
+      if (!medioPago) return { ok: false, error: 'Selecciona una forma de pago (Yape o Depósito bancario).' };
+      if (!numeroOperacion) return { ok: false, error: 'Ingresa el número de operación o código de aprobación.' };
+
+      const room = data.rooms.find(r => r.id === roomId);
+      if (!room || room.status !== 'Disponible') {
+        return { ok: false, error: 'La habitación seleccionada ya no se encuentra disponible.' };
+      }
+      const maxCap = Math.max(1, Number(room.capacity) || 1);
+      if (ocupantes > maxCap) {
+        return { ok: false, error: `Esta habitación admite como máximo ${maxCap} ${maxCap === 1 ? 'persona' : 'personas'}.` };
+      }
+
+      const payload = {
+        userId: currentUser?.id || '',
+        name: currentUser?.name || 'Cliente AlkiLix',
+        email: currentUser?.email || '',
+        phone,
+        dni,
+        roomId,
+        ocupantes,
+        fechaInicio,
+        meses,
+        modalidadPago,
+        medioPago,
+        bancoDeposito: bancoDeposito || medioPago,
+        numeroOperacion,
+        fechaPago
+      };
+
+      const remote = await apiCall('/api/client/reserve-pay', 'POST', payload);
+      if (remote && remote.ok === false) return remote;
+      if (remote && remote.ok && remote.state) {
+        return { ok: true, rentalId: remote.rentalId, paymentId: remote.paymentId };
+      }
+
+      // Respaldo local interactivo (GitHub Pages / sin backend)
+      const [sy, sm, sd] = fechaInicio.split('-').map(n => parseInt(n, 10));
+      const baseYear = sy || new Date().getFullYear();
+      const baseMonth = sm || (new Date().getMonth() + 1);
+      const baseDay = Math.min(sd || 1, 28);
+      const totalMonths = baseYear * 12 + (baseMonth - 1) + meses;
+      const endYear = Math.floor(totalMonths / 12);
+      const endMonth = (totalMonths % 12) + 1;
+      const fechaVencimiento = `${endYear}-${String(endMonth).padStart(2, '0')}-${String(baseDay).padStart(2, '0')}`;
+      const paidAmount = modalidadPago === 'mes_garantia' ? Number(room.price) * 2 : Number(room.price);
+
+      transact(d => {
+        const rm = d.rooms.find(r => r.id === roomId);
+        if (!rm) return;
+        let tn = d.tenants.find(t => (currentUser?.id && t.userId === currentUser.id) || (currentUser?.email && t.correo?.toLowerCase() === currentUser.email.toLowerCase()) || t.dni === dni);
+        if (tn) {
+          tn.dni = dni;
+          tn.telefono = phone;
+          tn.roomId = roomId;
+        } else {
+          const nextTid = (d.tenants.reduce((mx, t) => Math.max(mx, Number(t.id) || 0), 0)) + 1;
+          tn = {
+            id: nextTid,
+            codigoInquilino: nextTid,
+            nombres: currentUser?.name || 'Cliente AlkiLix',
+            dni,
+            telefono: phone,
+            correo: currentUser?.email || '',
+            userId: currentUser?.id || null,
+            roomId
+          };
+          d.tenants.push(tn);
+        }
+
+        const usr = d.users.find(u => u.id === currentUser?.id);
+        if (usr) {
+          usr.roomId = roomId;
+          usr.phone = phone;
+          setSession(usr);
+        }
+
+        const nextRentalId = (d.rentals.reduce((mx, a) => Math.max(mx, Number(a.id) || 0), 0)) + 1;
+        const periods = buildLocalPeriods(nextRentalId, fechaInicio, fechaVencimiento, rm.price);
+        if (periods[0]) periods[0].estado = 'En validación';
+
+        d.rentals.unshift({
+          id: nextRentalId,
+          codigoPropietario: 1,
+          tenantId: tn.id,
+          tenantName: tn.nombres,
+          tenantDni: tn.dni,
+          roomId,
+          roomName: rm.name,
+          fechaInicio,
+          fechaVencimiento,
+          montoMensual: rm.price,
+          montoGarantia: rm.price,
+          estado: 'Vigente'
+        });
+        d.periods.push(...periods);
+
+        const nextPayId = (d.payments.reduce((mx, p) => Math.max(mx, Number(p.id) || 0), 0)) + 1;
+        d.payments.unshift({
+          id: nextPayId,
+          periodId: periods[0]?.id || Date.now(),
+          tenantId: tn.id,
+          tenantName: tn.nombres,
+          tenantDni: tn.dni,
+          periodo: periods[0]?.periodo || 'Primer mes',
+          userId: currentUser?.id || 'u-vidman-client',
+          montoPagado: paidAmount,
+          fechaPago,
+          medioPago,
+          bancoDeposito: bancoDeposito || medioPago,
+          numeroOperacion,
+          estadoValidacion: 'Pendiente de validación'
+        });
+
+        rm.status = 'Reservada';
+        rm.entry = `Reservada (${ocupantes} pers.)`;
+
+        d.requests.forEach(rq => {
+          if (rq.roomId === roomId && currentUser?.email && rq.email?.toLowerCase() === currentUser.email.toLowerCase()) {
+            rq.status = 'Cerrada';
+            rq.nextStep = 'Habitación reservada y pago en validación';
+            rq.attended = true;
+          }
+        });
+      });
+
+      return { ok: true };
+    },
     /* CU-06 y CU-07: Consultar estado de cuenta e historial de pagos */
     getAccountStatus(tenantId) {
-      const tenant = data.tenants.find(t => Number(t.id) === Number(tenantId)) || data.tenants[0] || null;
+      const tenant = tenantId != null ? (data.tenants.find(t => Number(t.id) === Number(tenantId)) || null) : null;
       if (!tenant) {
-        return { tenant: null, estadoCuenta: 'SIN ALQUILER', periods: [], payments: [], totalPagado: 0, totalPendiente: 0 };
+        return { tenant: null, estadoCuenta: 'SIN ALQUILER', rentals: [], periods: [], payments: [], totalPagado: 0, totalPendiente: 0 };
       }
       const tenantRentals = data.rentals.filter(r => Number(r.tenantId) === Number(tenant.id));
       const rentalIds = new Set(tenantRentals.map(r => Number(r.id)));
