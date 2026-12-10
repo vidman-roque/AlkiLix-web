@@ -1432,11 +1432,7 @@ p {
   opacity: 0.85;
 }
 
-.sidebar.admin .sidebar-nav a:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--white);
-}
-
+.sidebar.admin .sidebar-nav a:hover,
 .sidebar.admin .sidebar-nav a.active {
   background: rgba(228, 161, 4, 0.18);
   color: var(--white);
@@ -2931,6 +2927,72 @@ button:disabled {
   border-top: 1px solid var(--line);
 }
 
+/* ==================== TARJETAS DESPLEGABLES DEL PANEL ==================== */
+.ws-card.ws-collapsible > .ws-card-head {
+  cursor: pointer;
+  user-select: none;
+  position: relative;
+  padding-right: 46px;
+}
+
+.ws-collapse-btn {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--white);
+  color: var(--ink);
+  display: inline-grid;
+  place-items: center;
+  font-size: 15px;
+  line-height: 1;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.ws-collapse-btn span {
+  display: inline-block;
+  transition: transform 0.2s ease;
+}
+
+.ws-collapse-btn:hover {
+  background: var(--gold);
+  border-color: var(--gold);
+}
+
+.ws-card.ws-collapsible.is-collapsed > .ws-collapse-btn span,
+.ws-card.ws-collapsible.is-collapsed > .ws-card-head .ws-collapse-btn span {
+  transform: rotate(-90deg);
+}
+
+.ws-card.ws-collapsible.is-collapsed > :not(.ws-card-head) {
+  display: none !important;
+}
+
+.ws-card.ws-collapsible.is-collapsed > .ws-card-head {
+  margin-bottom: 0;
+}
+
+.ws-card.ws-collapsible.is-collapsed {
+  padding-top: 16px;
+  padding-bottom: 16px;
+}
+
+.ws-card.ws-collapsible:not(.is-collapsed) > .ws-card-head:hover h2 {
+  color: var(--gold-dark);
+}
+
+.ws-collapse-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: -8px 0 14px;
+}
+
 /* ==================== CONFIGURACIÓN AVANZADA DE HABITACIÓN Y 3 FOTOS ==================== */
 .room-config-modal {
   width: min(700px, calc(100% - 24px));
@@ -3190,110 +3252,5 @@ button:disabled {
   }
   .room-photo-slot img {
     height: 140px;
-  }
-}
-
-/* ==================== TARJETAS DESPLEGABLES DEL WORKSPACE (CU-01 .. CU-15) ==================== */
-.ws-collapsible {
-  background: var(--white);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  margin-bottom: 16px;
-  box-shadow: 0 2px 10px rgba(20, 20, 20, 0.04);
-  overflow: hidden;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease;
-}
-
-.ws-collapsible:hover {
-  border-color: #d5cebd;
-}
-
-.ws-collapsible[open] {
-  border-color: #d8c78e;
-  box-shadow: 0 6px 18px rgba(20, 20, 20, 0.06);
-}
-
-.ws-collapsible-head {
-  list-style: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  padding: 16px 22px;
-  cursor: pointer;
-  user-select: none;
-  background: var(--white);
-  transition: background 0.15s ease;
-}
-
-.ws-collapsible-head::-webkit-details-marker {
-  display: none;
-}
-
-.ws-collapsible-head:hover {
-  background: var(--mint-soft);
-}
-
-.ws-collapsible[open] > .ws-collapsible-head {
-  background: var(--mint-soft);
-  border-bottom: 1px solid var(--line);
-}
-
-.ws-collapsible-title {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-
-.ws-chevron {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  background: var(--white);
-  color: var(--ink);
-  display: inline-grid;
-  place-items: center;
-  font-size: 13px;
-  font-weight: 700;
-  flex-shrink: 0;
-  transition: transform 0.2s ease, background 0.16s ease, border-color 0.16s ease;
-}
-
-.ws-collapsible[open] > .ws-collapsible-head .ws-chevron {
-  transform: rotate(90deg);
-  background: var(--gold);
-  border-color: var(--gold);
-  color: var(--ink);
-}
-
-.ws-collapsible-title h2 {
-  font-size: 17px;
-  margin: 0;
-}
-
-.ws-collapsible-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-  flex-wrap: wrap;
-}
-
-.ws-collapsible-body {
-  padding: 20px 22px;
-}
-
-@media (max-width: 768px) {
-  .ws-collapsible-head {
-    padding: 14px 14px;
-    flex-wrap: wrap;
-  }
-  .ws-collapsible-body {
-    padding: 16px 14px;
-  }
-  .ws-collapsible-title h2 {
-    font-size: 15.5px;
   }
 }
