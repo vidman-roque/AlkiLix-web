@@ -288,8 +288,8 @@ p {
 }
 
 .sidebar .brand-logo {
-  height: 44px !important;
-  max-width: 155px;
+  height: 38px !important;
+  max-width: 148px;
 }
 
 .auth-split .brand-logo,
@@ -1329,23 +1329,42 @@ p {
   min-height: 100dvh;
 }
 
+@media (min-width: 921px) {
+  .workspace:has(.sidebar.admin) {
+    background: linear-gradient(to right, var(--dark) 0, var(--dark) var(--sidebar), var(--paper) var(--sidebar), var(--paper) 100%);
+  }
+}
+
 .sidebar {
   background: var(--white);
   border-right: 1px solid var(--line);
-  padding: 16px 14px;
+  padding: 14px 12px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
   position: sticky;
   top: 0;
+  align-self: start;
   height: 100dvh;
-  overflow-y: auto;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+  max-height: 100dvh;
+  overflow: hidden;
 }
 
-.sidebar::-webkit-scrollbar {
-  display: none;
+.sidebar > div:first-of-type {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(150, 150, 150, 0.35) transparent;
+}
+
+.sidebar > div:first-of-type::-webkit-scrollbar {
+  width: 4px;
+}
+
+.sidebar > div:first-of-type::-webkit-scrollbar-thumb {
+  background: rgba(150, 150, 150, 0.35);
+  border-radius: 999px;
 }
 
 .sidebar.admin {
@@ -1384,10 +1403,10 @@ p {
 .sidebar-nav a {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
+  gap: 9px;
+  padding: 7px 10px;
   border-radius: 8px;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
   color: var(--muted);
   outline: none;
@@ -1435,24 +1454,32 @@ p {
   background: var(--mint-soft);
   border: 1px solid var(--line);
   border-radius: 12px;
-  padding: 12px 14px;
+  padding: 10px 12px;
   font-size: 12px;
   flex-shrink: 0;
 }
 
 .sidebar-help-card strong {
   display: block;
-  margin-bottom: 3px;
+  margin-bottom: 2px;
 }
 
 .sidebar-help-card p {
   font-size: 11.5px;
+  line-height: 1.35;
   margin-bottom: 6px;
 }
 
-.sidebar-help-card a {
+.sidebar-help-card > a {
+  display: inline-block;
+  margin-top: 2px;
+  font-size: 11.5px;
   color: var(--gold-dark);
   font-weight: 600;
+}
+
+.sidebar-help-card > a:hover {
+  text-decoration: underline;
 }
 
 .sidebar.admin .sidebar-help-card {
@@ -1465,7 +1492,8 @@ p {
   color: #bdbdbd;
 }
 
-.sidebar.admin .sidebar-help-card a {
+.sidebar.admin .sidebar-help-card > a,
+.sidebar.admin .sidebar-help-card p a {
   color: var(--gold);
 }
 
@@ -2199,7 +2227,7 @@ p {
 html,
 body {
   max-width: 100%;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 body.menu-open {
@@ -2849,6 +2877,43 @@ button:disabled {
 .social-pill.dark:hover {
   background: var(--gold);
   border-color: var(--gold);
+  color: var(--ink);
+}
+
+.sidebar-help-card .social-links-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  width: 100%;
+  margin: 7px 0 !important;
+}
+
+.sidebar-help-card .social-pill {
+  justify-content: center;
+  padding: 5px 8px;
+  font-size: 11.5px;
+  gap: 5px;
+  min-width: 0;
+}
+
+.sidebar.admin .sidebar-help-card .social-pill {
+  background: #2a2a2a;
+  border-color: #3d3d3d;
+  color: #ffffff;
+}
+
+.sidebar.admin .sidebar-help-card .social-pill svg {
+  color: var(--gold);
+  flex-shrink: 0;
+}
+
+.sidebar.admin .sidebar-help-card .social-pill:hover {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: var(--ink);
+}
+
+.sidebar.admin .sidebar-help-card .social-pill:hover svg {
   color: var(--ink);
 }
 
