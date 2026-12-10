@@ -2942,6 +2942,80 @@ button:disabled {
   padding: 12px 14px;
 }
 
+.room-collapsible {
+  background: var(--mint-soft);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  transition: border-color 0.16s ease;
+}
+
+.room-collapsible[open] {
+  border-color: #d8cfa8;
+}
+
+.room-collapsible-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  cursor: pointer;
+  user-select: none;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--white);
+  transition: background 0.15s ease;
+}
+
+.room-collapsible-summary::-webkit-details-marker {
+  display: none;
+}
+
+.room-collapsible-summary:hover {
+  background: var(--mint);
+}
+
+.room-collapsible-summary > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.room-collapsible-summary > span::before {
+  content: "▸";
+  display: inline-block;
+  font-size: 14px;
+  color: var(--gold-dark);
+  transition: transform 0.18s ease;
+}
+
+.room-collapsible[open] > .room-collapsible-summary {
+  border-bottom: 1px solid var(--line);
+  background: var(--mint);
+}
+
+.room-collapsible[open] > .room-collapsible-summary > span::before {
+  transform: rotate(90deg);
+}
+
+.collapsible-pill {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--mint-soft);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.room-collapsible-body {
+  padding: 12px 14px;
+}
+
 .room-config-heading {
   display: block;
   font-size: 12.5px;
