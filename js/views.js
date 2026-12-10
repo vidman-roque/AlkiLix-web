@@ -49,14 +49,25 @@
     };
   }
 
-  function roomCard(r) {
+  function roomFeatureSummary(r) {
     const cap = Math.max(1, Number(r.capacity) || 1);
     const capLabel = `${cap} ${cap === 1 ? 'persona' : 'personas'}`;
+    const furnished = r.furnished || 'Amoblada';
+    const bathroom = r.bathroom || 'Baño privado';
+    const hasWifi = r.wifi !== undefined ? Boolean(r.wifi) : true;
+    const wifiLabel = hasWifi ? 'Wi-Fi incluido' : 'Sin Wi-Fi';
+    return { cap, capLabel, furnished, bathroom, hasWifi, wifiLabel };
+  }
+
+  function roomCard(r) {
+    const { capLabel, furnished, bathroom, hasWifi, wifiLabel } = roomFeatureSummary(r);
     const isAvail = r.status === 'Disponible';
+    const hasUtils = r.utilitiesIncluded !== undefined ? Boolean(r.utilitiesIncluded) : true;
     return `<article class="room-card" data-room-id="${e(r.id)}">
       <div class="room-card-media">
         <a href="#room?room=${e(r.id)}"><img src="${e(roomImg(r.image))}" alt="Habitación ${e(r.name)} en ${e(r.neighborhood)}" loading="lazy"></a>
         ${badge(r.status)}
+        <span style="position:absolute;left:12px;bottom:12px;background:rgba(20,20,20,0.78);color:#fff;font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px;pointer-events:none">3 fotos</span>
         <button type="button" class="fav-btn ${r.saved ? 'active' : ''}" data-command="toggle-fav" data-id="${e(r.id)}" aria-label="Guardar habitación">${r.saved ? '♥' : '♡'}</button>
       </div>
       <div class="room-card-body">
@@ -65,7 +76,13 @@
           <h3><a href="#room?room=${e(r.id)}">${e(r.name)}</a></h3>
           <div class="room-price"><strong>${euro(r.price)}</strong> <small>/mes</small></div>
         </div>
-        <p class="room-specs">${e(r.size)} m² · ${e(capLabel)} · Wifi incluido</p>
+        <p class="room-specs" style="margin-bottom:6px">${e(r.size)} m² · ${e(capLabel)} · ${e(r.bed || 'Cama plaza y media')}</p>
+        <div class="room-feature-chips">
+          <span class="room-feature-chip ${furnished === 'Sin amoblar' ? 'muted-chip' : ''}">${e(furnished)}</span>
+          <span class="room-feature-chip">${e(bathroom)}</span>
+          <span class="room-feature-chip ${hasWifi ? '' : 'muted-chip'}">${e(wifiLabel)}</span>
+          ${hasUtils ? `<span class="room-feature-chip">Luz y agua incl.</span>` : ''}
+        </div>
         <div class="room-card-footer" style="gap:8px;flex-wrap:wrap">
           <span class="room-code">HAB. ${e(r.id)}</span>
           <div style="display:inline-flex;align-items:center;gap:10px;margin-left:auto">
@@ -79,15 +96,23 @@
 
   function adminRoomRow(r) {
     const statuses = ['Disponible', 'Reservada', 'Ocupada', 'En mantenimiento'];
-    const cap = Math.max(1, Number(r.capacity) || 1);
-    const capLabel = `${cap} ${cap === 1 ? 'persona' : 'personas'}`;
+    const { capLabel, furnished, bathroom, wifiLabel } = roomFeatureSummary(r);
+    const img2 = r.image2 || 'detail';
+    const img3 = r.image3 || 'detail-side';
     return `<tr>
       <td>
         <div class="cell-room">
-          <img src="${e(roomImg(r.image))}" alt="${e(r.name)}">
+          <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
+            <img src="${e(roomImg(r.image))}" alt="${e(r.name)} foto 1" title="Foto 1 (Principal)">
+            <div style="display:flex;flex-direction:column;gap:3px">
+              <img src="${e(roomImg(img2))}" alt="Foto 2" title="Foto 2" style="width:24px;height:18px;border-radius:4px;object-fit:cover">
+              <img src="${e(roomImg(img3))}" alt="Foto 3" title="Foto 3" style="width:24px;height:18px;border-radius:4px;object-fit:cover">
+            </div>
+          </div>
           <div>
             <strong>${e(r.name)} · ${e(r.id)}</strong>
             <small>${e(r.neighborhood)} · ${e(r.size)} m² · ${e(capLabel)}</small>
+            <small style="display:block;color:var(--ink);font-size:11px;margin-top:2px">${e(furnished)} · ${e(bathroom)} · ${e(wifiLabel)}</small>
           </div>
         </div>
       </td>
@@ -238,6 +263,7 @@
               <div>
                 <h3>${e(rm.neighborhood)}, ${e(rm.city || 'Puno')}</h3>
                 <p class="muted-line">${e(rm.address)} · Capacidad máx.: ${Math.max(1, Number(rm.capacity) || 1)} ${Math.max(1, Number(rm.capacity) || 1) === 1 ? 'persona' : 'personas'}</p>
+                <p class="muted-line" style="font-size:12px;color:var(--ink)">${e(rm.furnished || 'Amoblada')} · ${e(rm.bathroom || 'Baño privado')} · ${(rm.wifi === undefined || rm.wifi) ? 'Wi-Fi incluido' : 'Sin Wi-Fi'} · ${(rm.utilitiesIncluded === undefined || rm.utilitiesIncluded) ? 'Luz y agua incluidos' : 'Luz según consumo'}</p>
                 <div class="rental-price"><strong>${euro(rm.price)}</strong> <span>/mes</span></div>
                 ${activeRental ? `<p style="margin:6px 0 4px;font-size:13px;color:var(--ink)"><strong>Facturación:</strong> Inicia en <strong>${e(monthYear(activeRental.fechaInicio))}</strong> · Termina en <strong>${e(monthYear(activeRental.fechaVencimiento))}</strong></p>` : ''}
                 <small class="muted-line">Total pagado validado: ${euro(acc.totalPagado)} · Saldo pendiente: ${euro(acc.totalPendiente)}</small>
@@ -263,7 +289,10 @@
                       <select name="roomId" id="client-reserve-room-select" required>
                         ${availRooms.map(r => {
                           const c = Math.max(1, Number(r.capacity) || 1);
-                          return `<option value="${e(r.id)}" data-price="${e(r.price)}" data-capacity="${c}" ${preselectedRoom && r.id === preselectedRoom.id ? 'selected' : ''}>Hab. ${e(r.id)} · ${e(r.name)} — ${e(r.neighborhood)} (${euro(r.price)}/mes · Máx. ${c} ${c === 1 ? 'persona' : 'personas'})</option>`;
+                          const f = r.furnished || 'Amoblada';
+                          const b = r.bathroom || 'Baño privado';
+                          const w = (r.wifi === undefined || r.wifi) ? 'Wi-Fi' : 'Sin Wi-Fi';
+                          return `<option value="${e(r.id)}" data-price="${e(r.price)}" data-capacity="${c}" ${preselectedRoom && r.id === preselectedRoom.id ? 'selected' : ''}>Hab. ${e(r.id)} · ${e(r.name)} — ${e(r.neighborhood)} (${euro(r.price)}/mes · ${e(f)} · ${e(b)} · ${w} · Máx. ${c} pers.)</option>`;
                         }).join('')}
                       </select>
                     </label>

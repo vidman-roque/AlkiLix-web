@@ -9,12 +9,12 @@
     content="AlkiLix: un lugar para estudiar, trabajar y sentirte en casa. Encuentra tu habitación en Puno, cerca de la UNA Puno, sin complicaciones.">
   <title>AlkiLix · Tu habitación. Tu nuevo comienzo.</title>
   <link rel="icon" href="logo/logoA.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="css/styles.css?v=2">
-  <script defer src="js/screens.js"></script>
-  <script defer src="js/store.js"></script>
-  <script defer src="js/ui.js"></script>
-  <script defer src="js/views.js"></script>
-  <script defer src="js/app.js"></script>
+  <link rel="stylesheet" href="css/styles.css?v=3">
+  <script defer src="js/screens.js?v=3"></script>
+  <script defer src="js/store.js?v=3"></script>
+  <script defer src="js/ui.js?v=3"></script>
+  <script defer src="js/views.js?v=3"></script>
+  <script defer src="js/app.js?v=3"></script>
 </head>
 
 <body>
@@ -340,16 +340,16 @@
         </button>
       </div>
 
-      <!-- Galería de fotografías -->
+      <!-- Galería de 3 fotografías -->
       <div class="detail-gallery">
         <div class="gallery-main">
-          <img id="detail-main-img" src="assets/room-5.jpg" alt="Vista principal de la habitación">
+          <img id="detail-main-img" src="assets/room-5.jpg" alt="Vista principal de la habitación" data-command="open-photo-lightbox" data-photo-idx="0" style="cursor:pointer">
         </div>
         <div class="gallery-side">
-          <img src="assets/detail.jpg" alt="Escritorio y zona de estudio junto a la ventana">
+          <img id="detail-side-img-1" src="assets/detail.jpg" alt="Segunda fotografía de la habitación" data-command="open-photo-lightbox" data-photo-idx="1" style="cursor:pointer">
           <div class="gallery-side-bottom">
-            <img src="assets/detail-side.jpg" alt="Zonas comunes y cocina equipada">
-            <button type="button" class="photos-pill" data-command="toast-photos">Ver las 8 fotos</button>
+            <img id="detail-side-img-2" src="assets/detail-side.jpg" alt="Tercera fotografía de la habitación" data-command="open-photo-lightbox" data-photo-idx="2" style="cursor:pointer">
+            <button type="button" class="photos-pill" id="detail-photos-pill" data-command="open-photo-lightbox" data-photo-idx="0">Ver las 3 fotos</button>
           </div>
         </div>
       </div>
@@ -357,12 +357,12 @@
       <!-- Cuerpo de 2 columnas: información + formulario de solicitud -->
       <div class="detail-columns">
         <div class="detail-left">
-          <div class="specs-strip">
+          <div class="specs-strip" id="detail-specs-strip">
             <span><span id="detail-size">16 m²</span></span>
             <span><img class="icon" src="assets/icons/users.svg" alt=""> <span id="detail-capacity">1 persona</span></span>
             <span><img class="icon" src="assets/icons/bed.svg" alt=""> <span id="detail-bed">Cama doble</span></span>
             <span><span id="detail-orientation">Exterior</span></span>
-            <span>Wifi incluido</span>
+            <span id="detail-wifi-pill">Wi-Fi incluido</span>
           </div>
 
           <section class="detail-block">
@@ -375,14 +375,14 @@
           </section>
 
           <section class="detail-block">
-            <h2>Lo que incluye tu alquiler</h2>
-            <div class="included-grid">
+            <h2>Lo que incluye y configuración del espacio</h2>
+            <div class="included-grid" id="detail-included-grid">
               <span><img class="icon" src="assets/icons/check.svg" alt=""> Armario y escritorio</span>
               <span><img class="icon" src="assets/icons/check.svg" alt=""> Cocina equipada</span>
               <span><img class="icon" src="assets/icons/check.svg" alt=""> Lavadora</span>
-              <span><img class="icon" src="assets/icons/check.svg" alt=""> Wifi de alta velocidad</span>
-              <span><img class="icon" src="assets/icons/check.svg" alt=""> Limpieza de zonas comunes</span>
-              <span><img class="icon" src="assets/icons/check.svg" alt=""> Agua y comunidad</span>
+              <span><img class="icon" src="assets/icons/check.svg" alt=""> Wi-Fi de alta velocidad</span>
+              <span><img class="icon" src="assets/icons/check.svg" alt=""> Agua caliente 24 h</span>
+              <span><img class="icon" src="assets/icons/check.svg" alt=""> Luz y agua incluidos</span>
             </div>
           </section>
 
@@ -399,7 +399,7 @@
               </div>
             </div>
             <p id="detail-capacity-rule">Hasta 1 persona por habitación · No se permite fumar · Sin mascotas</p>
-            <p>Luz y gas según consumo (aprox. S/ 35/mes). Sin comisión de agencia.</p>
+            <p id="detail-utilities-rule">Servicios de agua y luz incluidos en la mensualidad. Sin comisión de agencia.</p>
           </section>
 
           <section class="neighborhood-card">
@@ -1225,12 +1225,16 @@
   <!-- =========================================================================
        MODAL PARA AÑADIR / EDITAR HABITACIÓN (Desde Administración)
        ========================================================================= -->
-  <dialog id="room-modal" class="app-modal">
+  <dialog id="room-modal" class="app-modal room-config-modal">
     <form data-form="save-room" class="modal-form">
-      <div class="ws-card-head">
-        <h2 id="room-modal-title">Añadir habitación</h2>
-        <button type="button" class="icon-button" data-command="close-room-modal">×</button>
+      <div class="ws-card-head" style="margin-bottom:4px">
+        <div>
+          <h2 id="room-modal-title">Añadir habitación</h2>
+          <p class="card-sub">Configura características, servicios incluidos y hasta 3 fotografías reales.</p>
+        </div>
+        <button type="button" class="icon-button" data-command="close-room-modal" aria-label="Cerrar">×</button>
       </div>
+
       <div class="field-row-2">
         <label class="field">
           <span>Código *</span>
@@ -1241,9 +1245,10 @@
           <input type="text" name="name" id="modal-room-name" placeholder="Lavanda" required>
         </label>
       </div>
+
       <div class="field-row-2">
         <label class="field">
-          <span>Barrio *</span>
+          <span>Barrio / Zona *</span>
           <select name="neighborhood" id="modal-room-hood">
             <option value="Av. Floral">Av. Floral</option>
             <option value="Av. Sesquicentenario">Av. Sesquicentenario</option>
@@ -1255,6 +1260,7 @@
           <input type="number" name="price" id="modal-room-price" min="200" value="200" required>
         </label>
       </div>
+
       <div class="field-row-2">
         <label class="field">
           <span>Superficie (m²) *</span>
@@ -1265,6 +1271,7 @@
           <input type="number" name="capacity" id="modal-room-capacity" min="1" max="10" value="1" required>
         </label>
       </div>
+
       <div class="field-row-2">
         <label class="field">
           <span>Disponibilidad *</span>
@@ -1280,14 +1287,93 @@
           <input type="text" name="entry" id="modal-room-entry" value="Inmediata">
         </label>
       </div>
-      <div class="field">
-        <span>Imagen de la habitación</span>
-        <input type="hidden" name="image" id="modal-room-image" value="room-5">
-        <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px;border:1px dashed var(--line);border-radius:10px;background:var(--mint-soft)">
-          <img id="modal-room-image-preview" src="assets/room-5.jpg" alt="Vista previa" style="width:92px;height:66px;object-fit:cover;border-radius:8px;border:1px solid var(--line)">
-          <div style="flex:1;min-width:180px;display:flex;flex-direction:column;gap:6px">
-            <input type="file" id="modal-room-image-file" accept="image/png,image/jpeg,image/webp,image/gif" style="font-size:12px">
-            <select id="modal-room-image-preset" aria-label="O elegir imagen predeterminada" style="font-size:12px">
+
+      <!-- Configuración del espacio -->
+      <div class="room-config-section">
+        <strong class="room-config-heading">Configuración del espacio</strong>
+        <div class="field-row-2">
+          <label class="field">
+            <span>Mobiliario *</span>
+            <select name="furnished" id="modal-room-furnished">
+              <option value="Amoblada">Amoblada</option>
+              <option value="Semi-amoblada">Semi-amoblada</option>
+              <option value="Sin amoblar">Sin amoblar</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Tipo de baño *</span>
+            <select name="bathroom" id="modal-room-bathroom">
+              <option value="Baño privado">Baño privado</option>
+              <option value="Baño compartido">Baño compartido</option>
+            </select>
+          </label>
+        </div>
+        <div class="field-row-2" style="margin-top:10px">
+          <label class="field">
+            <span>Tipo de cama</span>
+            <select name="bed" id="modal-room-bed">
+              <option value="Cama plaza y media">Cama plaza y media</option>
+              <option value="Cama doble">Cama doble (2 plazas)</option>
+              <option value="Cama simple">Cama simple (1 plaza)</option>
+              <option value="2 camas simples">2 camas simples</option>
+              <option value="Sin cama">Sin cama</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Vista / Ventilación</span>
+            <select name="orientation" id="modal-room-orientation">
+              <option value="Exterior">Exterior (ventana a calle)</option>
+              <option value="Interior luminosa">Interior luminosa</option>
+              <option value="Con balcón">Con balcón</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <!-- Servicios y comodidades incluidos -->
+      <div class="room-config-section">
+        <strong class="room-config-heading">Servicios y equipamiento incluidos</strong>
+        <div class="room-amenities-checks">
+          <label class="amenity-check"><input type="checkbox" id="modal-room-wifi" checked> <span>Wi-Fi de alta velocidad</span></label>
+          <label class="amenity-check"><input type="checkbox" id="modal-room-hotwater" checked> <span>Agua caliente 24 h</span></label>
+          <label class="amenity-check"><input type="checkbox" id="modal-room-utilities" checked> <span>Luz y agua incluidos</span></label>
+          <label class="amenity-check"><input type="checkbox" id="modal-room-desk" checked> <span>Escritorio y silla</span></label>
+          <label class="amenity-check"><input type="checkbox" id="modal-room-closet" checked> <span>Armario / ropero</span></label>
+          <label class="amenity-check"><input type="checkbox" id="modal-room-kitchen" checked> <span>Acceso a cocina</span></label>
+          <label class="amenity-check"><input type="checkbox" id="modal-room-laundry" checked> <span>Acceso a lavandería</span></label>
+          <label class="amenity-check"><input type="checkbox" id="modal-room-private-entry"> <span>Entrada independiente</span></label>
+        </div>
+      </div>
+
+      <!-- Referencia y Descripción -->
+      <div class="field-row-2">
+        <label class="field">
+          <span>Referencia / cercanía</span>
+          <input type="text" name="metro" id="modal-room-metro" placeholder="A 3 min a pie de la UNA Puno">
+        </label>
+        <label class="field">
+          <span>Descripción breve (opcional)</span>
+          <input type="text" name="description1" id="modal-room-desc1" placeholder="Ej. Habitación iluminada ideal para estudio...">
+        </label>
+      </div>
+
+      <!-- 3 Fotografías de la habitación -->
+      <div class="room-config-section">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+          <strong class="room-config-heading" style="margin:0">Fotografías de la habitación (3 imágenes)</strong>
+          <label class="button secondary small" style="cursor:pointer;margin:0">
+            <span>Subir hasta 3 fotos juntas</span>
+            <input type="file" id="modal-room-multi-files" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
+          </label>
+        </div>
+        <div class="room-photos-3-grid">
+          <!-- Foto 1: Principal -->
+          <div class="room-photo-slot">
+            <span class="photo-slot-title">1. Foto principal (Portada)</span>
+            <input type="hidden" name="image" id="modal-room-image" value="room-5">
+            <img id="modal-room-image-preview" src="assets/room-5.jpg" alt="Vista previa foto 1">
+            <input type="file" id="modal-room-image-file" data-room-img-slot="1" accept="image/png,image/jpeg,image/webp,image/gif">
+            <select id="modal-room-image-preset" data-room-preset-slot="1" aria-label="Imagen predeterminada 1">
               <option value="room-5">Galería: Habitación Olivo</option>
               <option value="room-6">Galería: Habitación Jacaranda</option>
               <option value="room-1">Galería: Habitación Estudio</option>
@@ -1296,13 +1382,71 @@
               <option value="room-4">Galería: Habitación Balcón</option>
             </select>
           </div>
+          <!-- Foto 2: Interior / Escritorio -->
+          <div class="room-photo-slot">
+            <span class="photo-slot-title">2. Segunda foto (Interior)</span>
+            <input type="hidden" name="image2" id="modal-room-image2" value="detail">
+            <img id="modal-room-image2-preview" src="assets/detail.jpg" alt="Vista previa foto 2">
+            <input type="file" id="modal-room-image2-file" data-room-img-slot="2" accept="image/png,image/jpeg,image/webp,image/gif">
+            <select id="modal-room-image2-preset" data-room-preset-slot="2" aria-label="Imagen predeterminada 2">
+              <option value="detail">Galería: Zona de escritorio</option>
+              <option value="room-1">Galería: Habitación Estudio</option>
+              <option value="room-2">Galería: Habitación Patio</option>
+              <option value="room-3">Galería: Habitación Terraza</option>
+              <option value="room-4">Galería: Habitación Balcón</option>
+              <option value="room-5">Galería: Habitación Olivo</option>
+              <option value="room-6">Galería: Habitación Jacaranda</option>
+            </select>
+          </div>
+          <!-- Foto 3: Baño / Zonas -->
+          <div class="room-photo-slot">
+            <span class="photo-slot-title">3. Tercera foto (Baño / Zonas)</span>
+            <input type="hidden" name="image3" id="modal-room-image3" value="detail-side">
+            <img id="modal-room-image3-preview" src="assets/detail-side.jpg" alt="Vista previa foto 3">
+            <input type="file" id="modal-room-image3-file" data-room-img-slot="3" accept="image/png,image/jpeg,image/webp,image/gif">
+            <select id="modal-room-image3-preset" data-room-preset-slot="3" aria-label="Imagen predeterminada 3">
+              <option value="detail-side">Galería: Zonas y acabados</option>
+              <option value="detail">Galería: Zona de escritorio</option>
+              <option value="room-2">Galería: Habitación Patio</option>
+              <option value="room-3">Galería: Habitación Terraza</option>
+              <option value="room-4">Galería: Habitación Balcón</option>
+              <option value="room-5">Galería: Habitación Olivo</option>
+            </select>
+          </div>
         </div>
       </div>
+
       <div class="actions">
         <button type="submit" class="button">Guardar habitación</button>
         <button type="button" class="button secondary" data-command="close-room-modal">Cancelar</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- =========================================================================
+       VISOR INTERACTIVO DE LAS 3 FOTOGRAFÍAS DE LA HABITACIÓN
+       ========================================================================= -->
+  <dialog id="photo-lightbox-modal" class="app-modal photo-lightbox">
+    <div class="modal-form">
+      <div class="ws-card-head" style="margin-bottom:4px">
+        <div>
+          <strong id="lightbox-room-title" style="font-size:17px">Fotografías de la habitación</strong>
+          <p class="card-sub" id="lightbox-counter">Foto 1 de 3</p>
+        </div>
+        <button type="button" class="icon-button" data-command="close-photo-lightbox" aria-label="Cerrar galería">×</button>
+      </div>
+      <div class="lightbox-stage">
+        <img id="lightbox-main-img" src="assets/room-5.jpg" alt="Fotografía ampliada de la habitación">
+      </div>
+      <div class="lightbox-thumbs" id="lightbox-thumbs"></div>
+      <div class="actions" style="justify-content:space-between">
+        <div style="display:flex;gap:8px">
+          <button type="button" class="button secondary small" data-command="lightbox-prev">← Anterior</button>
+          <button type="button" class="button secondary small" data-command="lightbox-next">Siguiente →</button>
+        </div>
+        <button type="button" class="button small" data-command="close-photo-lightbox">Cerrar</button>
+      </div>
+    </div>
   </dialog>
 
   <!-- =========================================================================

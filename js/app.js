@@ -107,7 +107,8 @@
       if (catalogMaxPrice && r.price > Number(catalogMaxPrice)) return false;
       if (catalogNeighborhood && !/todos los barrios/i.test(catalogNeighborhood)) {
         const q = catalogNeighborhood.toLowerCase();
-        if (!`${r.name} ${r.neighborhood} ${r.city}`.toLowerCase().includes(q)) return false;
+        const searchBlob = `${r.name} ${r.neighborhood} ${r.city} ${r.furnished || 'amoblada'} ${r.bathroom || 'baño privado'} ${(r.wifi === undefined || r.wifi) ? 'wifi wi-fi' : 'sin wifi'} ${r.bed || ''}`.toLowerCase();
+        if (!searchBlob.includes(q)) return false;
       }
       return true;
     });
@@ -127,36 +128,128 @@
   }
 
   /* ==================== PÁGINA 2: DETALLE DE HABITACIÓN (CU-11) ==================== */
+  let lightboxPhotos = [];
+  let lightboxIndex = 0;
+  let currentDetailRoom = null;
+
+  function renderLightboxView() {
+    const mainEl = document.getElementById('lightbox-main-img');
+    const counterEl = document.getElementById('lightbox-counter');
+    const thumbsEl = document.getElementById('lightbox-thumbs');
+    if (!lightboxPhotos.length) return;
+    const safeIdx = ((lightboxIndex % lightboxPhotos.length) + lightboxPhotos.length) % lightboxPhotos.length;
+    lightboxIndex = safeIdx;
+    if (mainEl) mainEl.src = roomImg(lightboxPhotos[safeIdx]);
+    if (counterEl) counterEl.textContent = `Foto ${safeIdx + 1} de ${lightboxPhotos.length}`;
+    if (thumbsEl) {
+      thumbsEl.innerHTML = lightboxPhotos.map((img, i) => `
+        <button type="button" class="lightbox-thumb-btn ${i === safeIdx ? 'active' : ''}" data-command="lightbox-select" data-photo-idx="${i}">
+          <img src="${e(roomImg(img))}" alt="Miniatura ${i + 1}">
+        </button>`).join('');
+    }
+  }
+
+  function openPhotoLightbox(room, startIdx = 0) {
+    const rm = room || currentDetailRoom || S.data.rooms[0];
+    if (!rm) return;
+    lightboxPhotos = [rm.image || 'room-5', rm.image2 || 'detail', rm.image3 || 'detail-side'];
+    lightboxIndex = Number(startIdx) || 0;
+    const titleEl = document.getElementById('lightbox-room-title');
+    if (titleEl) titleEl.textContent = `${rm.name} · Habitación ${rm.id}`;
+    renderLightboxView();
+    document.getElementById('photo-lightbox-modal')?.showModal();
+  }
+
   function renderRoomDetail(roomId) {
     const r = S.data.rooms.find(item => item.id === String(roomId || '')) || S.data.rooms[0];
     if (!r) {
       go('home');
       return;
     }
+    currentDetailRoom = r;
     const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
 
     const cap = Math.max(1, Number(r.capacity) || 1);
     const capText = `${cap} ${cap === 1 ? 'persona' : 'personas'}`;
+    const furnished = r.furnished || 'Amoblada';
+    const bathroom = r.bathroom || 'Baño privado';
+    const hasWifi = r.wifi !== undefined ? Boolean(r.wifi) : true;
+    const hasHotWater = r.hotWater !== undefined ? Boolean(r.hotWater) : true;
+    const hasUtils = r.utilitiesIncluded !== undefined ? Boolean(r.utilitiesIncluded) : true;
+    const hasDesk = r.desk !== undefined ? Boolean(r.desk) : (furnished !== 'Sin amoblar');
+    const hasCloset = r.closet !== undefined ? Boolean(r.closet) : (furnished !== 'Sin amoblar');
+    const hasKitchen = r.kitchen !== undefined ? Boolean(r.kitchen) : true;
+    const hasLaundry = r.laundry !== undefined ? Boolean(r.laundry) : true;
+    const hasPrivateEntry = Boolean(r.privateEntry);
+
     setText('detail-neighborhood', r.neighborhood);
     setText('detail-crumb-name', r.name);
-    setText('detail-headline', r.headline || `${r.name}, luz para tu día a día`);
+    setText('detail-headline', r.headline || `${r.name} · ${furnished} con ${bathroom.toLowerCase()}`);
     setText('detail-address', r.address);
-    setText('detail-size', `${r.size} m²`);
-    setText('detail-capacity', capText);
-    setText('detail-capacity-rule', `Hasta ${capText} por habitación · No se permite fumar · Sin mascotas`);
-    setText('detail-bed', r.bed || 'Cama doble');
-    setText('detail-orientation', r.orientation || 'Exterior');
+    setText('detail-capacity-rule', `Hasta ${capText} por habitación · ${furnished} · ${bathroom} · No se permite fumar`);
+    setText('detail-utilities-rule', hasUtils
+      ? 'Servicios de agua y luz incluidos en la mensualidad. Sin comisión de agencia.'
+      : 'Agua incluida · Luz según consumo mensual. Sin comisión de agencia.');
     setText('detail-desc-1', r.description1);
     setText('detail-desc-2', r.description2);
     setText('detail-deposit', `S/ ${r.price} · un mes`);
-    setText('detail-metro', r.metro);
+    setText('detail-metro', r.metro || `Cerca a la UNA Puno · ${r.neighborhood}`);
     setText('detail-price', `S/ ${r.price}`);
     setText('detail-entry-text', `Entrada: ${r.entryFull || r.entry || 'Inmediata'}`);
 
+    const specsStrip = document.getElementById('detail-specs-strip');
+    if (specsStrip) {
+      specsStrip.innerHTML = `
+        <span><strong>${e(r.size)} m²</strong></span>
+        <span><img class="icon" src="assets/icons/users.svg" alt=""> ${e(capText)}</span>
+        <span>${e(furnished)}</span>
+        <span>${e(bathroom)}</span>
+        <span><img class="icon" src="assets/icons/bed.svg" alt=""> ${e(r.bed || 'Cama plaza y media')}</span>
+        <span>${e(r.orientation || 'Exterior')}</span>
+        <span><strong>${hasWifi ? 'Wi-Fi incluido' : 'Sin Wi-Fi'}</strong></span>
+      `;
+    }
+
+    const incGrid = document.getElementById('detail-included-grid');
+    if (incGrid) {
+      const items = [
+        { ok: true, label: `Mobiliario: ${furnished}` },
+        { ok: true, label: bathroom },
+        { ok: r.bed && r.bed !== 'Sin cama', label: r.bed && r.bed !== 'Sin cama' ? r.bed : 'Sin cama incluida' },
+        { ok: hasWifi, label: hasWifi ? 'Wi-Fi de alta velocidad incluido' : 'Sin servicio de Wi-Fi' },
+        { ok: hasHotWater, label: hasHotWater ? 'Agua caliente 24 h' : 'Agua fría' },
+        { ok: hasUtils, label: hasUtils ? 'Luz y agua incluidos en el precio' : 'Luz según consumo' },
+      ];
+      if (hasDesk) items.push({ ok: true, label: 'Escritorio y silla de estudio' });
+      if (hasCloset) items.push({ ok: true, label: 'Armario / ropero' });
+      if (hasKitchen) items.push({ ok: true, label: 'Acceso a cocina equipada' });
+      if (hasLaundry) items.push({ ok: true, label: 'Acceso a lavandería' });
+      if (hasPrivateEntry) items.push({ ok: true, label: 'Entrada independiente' });
+
+      incGrid.innerHTML = items.map(it => it.ok
+        ? `<span><img class="icon" src="assets/icons/check.svg" alt=""> ${e(it.label)}</span>`
+        : `<span style="color:var(--muted);text-decoration:none">• ${e(it.label)}</span>`
+      ).join('');
+    }
+
     const mainImg = document.getElementById('detail-main-img');
+    const sideImg1 = document.getElementById('detail-side-img-1');
+    const sideImg2 = document.getElementById('detail-side-img-2');
+    const photosPill = document.getElementById('detail-photos-pill');
     if (mainImg) {
-      mainImg.src = roomImg(r.image);
-      mainImg.alt = `Habitación ${r.name}`;
+      mainImg.src = roomImg(r.image || 'room-5');
+      mainImg.alt = `Habitación ${r.name} - Foto 1`;
+    }
+    if (sideImg1) {
+      sideImg1.src = roomImg(r.image2 || 'detail');
+      sideImg1.alt = `Habitación ${r.name} - Foto 2`;
+    }
+    if (sideImg2) {
+      sideImg2.src = roomImg(r.image3 || 'detail-side');
+      sideImg2.alt = `Habitación ${r.name} - Foto 3`;
+    }
+    if (photosPill) {
+      photosPill.textContent = 'Ver las 3 fotos';
     }
 
     const cls = `badge ${statusClass(r.status)}`;
@@ -519,7 +612,7 @@
     const filtered = rooms.filter(r => {
       if (st && r.status !== st) return false;
       if (hood && r.neighborhood !== hood) return false;
-      if (q && !`${r.id} ${r.name} ${r.neighborhood}`.toLowerCase().includes(q)) return false;
+      if (q && !`${r.id} ${r.name} ${r.neighborhood} ${r.furnished || 'amoblada'} ${r.bathroom || 'baño privado'} ${(r.wifi === undefined || r.wifi) ? 'wi-fi wifi' : 'sin wi-fi'}`.toLowerCase().includes(q)) return false;
       return true;
     });
 
@@ -958,7 +1051,7 @@
           </div>
           <div style="font-size:13px;font-weight:700;color:var(--ink);margin-top:2px">${euro(rm.price)} /mes · Garantía: ${euro(rm.price)}</div>
           <div style="font-size:12px;color:var(--muted)">${e(rm.address || `${rm.neighborhood}, ${rm.city || 'Puno'}`)}</div>
-          <div style="font-size:12px;color:var(--muted)">${e(rm.size)} m² · Máx. ${Math.max(1, Number(rm.capacity) || 1)} ${Math.max(1, Number(rm.capacity) || 1) === 1 ? 'persona' : 'personas'} · ${e(rm.bed || 'Cama doble')} · ${e(rm.orientation || 'Exterior')} · Wifi incluido</div>
+          <div style="font-size:12px;color:var(--muted)">${e(rm.size)} m² · Máx. ${Math.max(1, Number(rm.capacity) || 1)} ${Math.max(1, Number(rm.capacity) || 1) === 1 ? 'persona' : 'personas'} · ${e(rm.furnished || 'Amoblada')} · ${e(rm.bathroom || 'Baño privado')} · ${(rm.wifi === undefined || rm.wifi) ? 'Wi-Fi incluido' : 'Sin Wi-Fi'}</div>
           <div style="font-size:11.5px;color:var(--muted)">${e(rm.metro || 'Cerca a la UNA Puno')}</div>
         </div>
       </div>
@@ -1230,6 +1323,30 @@
         document.body.classList.remove('menu-open');
         break;
       }
+      case 'open-photo-lightbox': {
+        const idx = Number(cmdBtn.getAttribute('data-photo-idx') || 0);
+        openPhotoLightbox(currentDetailRoom, idx);
+        break;
+      }
+      case 'lightbox-prev': {
+        lightboxIndex -= 1;
+        renderLightboxView();
+        break;
+      }
+      case 'lightbox-next': {
+        lightboxIndex += 1;
+        renderLightboxView();
+        break;
+      }
+      case 'lightbox-select': {
+        lightboxIndex = Number(cmdBtn.getAttribute('data-photo-idx') || 0);
+        renderLightboxView();
+        break;
+      }
+      case 'close-photo-lightbox': {
+        document.getElementById('photo-lightbox-modal')?.close();
+        break;
+      }
       case 'open-room-modal': {
         editingRoomMode = false;
         const modal = document.getElementById('room-modal');
@@ -1239,19 +1356,46 @@
           idInput.readOnly = false;
           idInput.value = String(100 + S.data.rooms.length + 1);
         }
-        document.getElementById('modal-room-name').value = '';
-        const priceEl = document.getElementById('modal-room-price');
-        if (priceEl) priceEl.value = '200';
-        const capEl = document.getElementById('modal-room-capacity');
-        if (capEl) capEl.value = '1';
-        const imgHidden = document.getElementById('modal-room-image');
-        const imgPrev = document.getElementById('modal-room-image-preview');
-        const imgFile = document.getElementById('modal-room-image-file');
-        const imgPreset = document.getElementById('modal-room-image-preset');
-        if (imgHidden) imgHidden.value = 'room-5';
-        if (imgPrev) imgPrev.src = 'assets/room-5.jpg';
-        if (imgFile) imgFile.value = '';
-        if (imgPreset) imgPreset.value = 'room-5';
+        const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
+        const setChk = (id, val) => { const el = document.getElementById(id); if (el) el.checked = Boolean(val); };
+        setVal('modal-room-name', '');
+        setVal('modal-room-hood', 'Av. Floral');
+        setVal('modal-room-price', '200');
+        setVal('modal-room-size', '16');
+        setVal('modal-room-capacity', '1');
+        setVal('modal-room-status', 'Disponible');
+        setVal('modal-room-entry', 'Inmediata');
+        setVal('modal-room-furnished', 'Amoblada');
+        setVal('modal-room-bathroom', 'Baño privado');
+        setVal('modal-room-bed', 'Cama plaza y media');
+        setVal('modal-room-orientation', 'Exterior');
+        setVal('modal-room-metro', 'A 3 min a pie de la UNA Puno');
+        setVal('modal-room-desc1', '');
+        setChk('modal-room-wifi', true);
+        setChk('modal-room-hotwater', true);
+        setChk('modal-room-utilities', true);
+        setChk('modal-room-desk', true);
+        setChk('modal-room-closet', true);
+        setChk('modal-room-kitchen', true);
+        setChk('modal-room-laundry', true);
+        setChk('modal-room-private-entry', false);
+
+        const resetSlot = (slot, defVal) => {
+          const sfx = slot === 1 ? '' : String(slot);
+          const hid = document.getElementById(`modal-room-image${sfx}`);
+          const prv = document.getElementById(`modal-room-image${sfx}-preview`);
+          const fil = document.getElementById(`modal-room-image${sfx}-file`);
+          const pre = document.getElementById(`modal-room-image${sfx}-preset`);
+          if (hid) hid.value = defVal;
+          if (prv) prv.src = roomImg(defVal);
+          if (fil) fil.value = '';
+          if (pre) pre.value = defVal;
+        };
+        resetSlot(1, 'room-5');
+        resetSlot(2, 'detail');
+        resetSlot(3, 'detail-side');
+        const multiEl = document.getElementById('modal-room-multi-files');
+        if (multiEl) multiEl.value = '';
         modal?.showModal();
         break;
       }
@@ -1265,24 +1409,51 @@
           idInput.readOnly = true;
           idInput.value = rm.id;
         }
-        document.getElementById('modal-room-name').value = rm.name;
-        document.getElementById('modal-room-hood').value = rm.neighborhood;
-        document.getElementById('modal-room-price').value = rm.price;
-        document.getElementById('modal-room-size').value = rm.size;
-        const editCapEl = document.getElementById('modal-room-capacity');
-        if (editCapEl) editCapEl.value = Math.max(1, Number(rm.capacity) || 1);
-        document.getElementById('modal-room-status').value = rm.status;
-        document.getElementById('modal-room-entry').value = rm.entry;
-        const imgHidden = document.getElementById('modal-room-image');
-        const imgPrev = document.getElementById('modal-room-image-preview');
-        const imgFile = document.getElementById('modal-room-image-file');
-        const imgPreset = document.getElementById('modal-room-image-preset');
-        if (imgHidden) imgHidden.value = rm.image || 'room-5';
-        if (imgPrev) imgPrev.src = roomImg(rm.image);
-        if (imgFile) imgFile.value = '';
-        if (imgPreset && ['room-1', 'room-2', 'room-3', 'room-4', 'room-5', 'room-6'].includes(rm.image)) {
-          imgPreset.value = rm.image;
-        }
+        const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
+        const setChk = (id, val) => { const el = document.getElementById(id); if (el) el.checked = Boolean(val); };
+        const furnished = rm.furnished || 'Amoblada';
+        setVal('modal-room-name', rm.name || '');
+        setVal('modal-room-hood', rm.neighborhood || 'Av. Floral');
+        setVal('modal-room-price', rm.price || 200);
+        setVal('modal-room-size', rm.size || 16);
+        setVal('modal-room-capacity', Math.max(1, Number(rm.capacity) || 1));
+        setVal('modal-room-status', rm.status || 'Disponible');
+        setVal('modal-room-entry', rm.entry || 'Inmediata');
+        setVal('modal-room-furnished', furnished);
+        setVal('modal-room-bathroom', rm.bathroom || 'Baño privado');
+        setVal('modal-room-bed', rm.bed || 'Cama plaza y media');
+        setVal('modal-room-orientation', rm.orientation || 'Exterior');
+        setVal('modal-room-metro', rm.metro || '');
+        setVal('modal-room-desc1', rm.description1 || '');
+
+        setChk('modal-room-wifi', rm.wifi !== undefined ? rm.wifi : true);
+        setChk('modal-room-hotwater', rm.hotWater !== undefined ? rm.hotWater : true);
+        setChk('modal-room-utilities', rm.utilitiesIncluded !== undefined ? rm.utilitiesIncluded : true);
+        setChk('modal-room-desk', rm.desk !== undefined ? rm.desk : (furnished !== 'Sin amoblar'));
+        setChk('modal-room-closet', rm.closet !== undefined ? rm.closet : (furnished !== 'Sin amoblar'));
+        setChk('modal-room-kitchen', rm.kitchen !== undefined ? rm.kitchen : true);
+        setChk('modal-room-laundry', rm.laundry !== undefined ? rm.laundry : true);
+        setChk('modal-room-private-entry', Boolean(rm.privateEntry));
+
+        const loadSlot = (slot, val, fallback) => {
+          const sfx = slot === 1 ? '' : String(slot);
+          const v = val || fallback;
+          const hid = document.getElementById(`modal-room-image${sfx}`);
+          const prv = document.getElementById(`modal-room-image${sfx}-preview`);
+          const fil = document.getElementById(`modal-room-image${sfx}-file`);
+          const pre = document.getElementById(`modal-room-image${sfx}-preset`);
+          if (hid) hid.value = v;
+          if (prv) prv.src = roomImg(v);
+          if (fil) fil.value = '';
+          if (pre && [...pre.options].some(o => o.value === v)) {
+            pre.value = v;
+          }
+        };
+        loadSlot(1, rm.image, 'room-5');
+        loadSlot(2, rm.image2, 'detail');
+        loadSlot(3, rm.image3, 'detail-side');
+        const multiEl = document.getElementById('modal-room-multi-files');
+        if (multiEl) multiEl.value = '';
         document.getElementById('room-modal')?.showModal();
         break;
       }
@@ -1408,8 +1579,22 @@
       }
       case 'export-rooms':
         exportCsv('alkilix-habitaciones.csv', [
-          ['Código', 'Nombre', 'Barrio', 'Precio S/', 'Superficie m2', 'Capacidad (personas)', 'Disponibilidad', 'Entrada'],
-          ...S.data.rooms.map(r => [r.id, r.name, r.neighborhood, r.price, r.size, Math.max(1, Number(r.capacity) || 1), r.status, r.entry])
+          ['Código', 'Nombre', 'Barrio', 'Precio S/', 'Superficie m2', 'Capacidad (personas)', 'Mobiliario', 'Baño', 'Cama', 'Wi-Fi', 'Luz y Agua Incl.', 'Disponibilidad', 'Entrada'],
+          ...S.data.rooms.map(r => [
+            r.id,
+            r.name,
+            r.neighborhood,
+            r.price,
+            r.size,
+            Math.max(1, Number(r.capacity) || 1),
+            r.furnished || 'Amoblada',
+            r.bathroom || 'Baño privado',
+            r.bed || 'Cama plaza y media',
+            (r.wifi === undefined || r.wifi) ? 'Sí' : 'No',
+            (r.utilitiesIncluded === undefined || r.utilitiesIncluded) ? 'Sí' : 'No',
+            r.status,
+            r.entry
+          ])
         ]);
         break;
       case 'export-requests':
@@ -1704,21 +1889,41 @@
       if (amount && amountInput) amountInput.value = amount;
       return;
     }
-    if (event.target.id === 'modal-room-image-preset') {
-      const val = event.target.value || 'room-5';
-      const imgHidden = document.getElementById('modal-room-image');
-      const imgPrev = document.getElementById('modal-room-image-preview');
-      const imgFile = document.getElementById('modal-room-image-file');
+    if (event.target.id === 'modal-room-furnished') {
+      const fVal = event.target.value;
+      const bedSel = document.getElementById('modal-room-bed');
+      const deskChk = document.getElementById('modal-room-desk');
+      const closetChk = document.getElementById('modal-room-closet');
+      const capNum = Math.max(1, Number(document.getElementById('modal-room-capacity')?.value) || 1);
+      if (fVal === 'Sin amoblar') {
+        if (bedSel) bedSel.value = 'Sin cama';
+        if (deskChk) deskChk.checked = false;
+        if (closetChk) closetChk.checked = false;
+      } else if (fVal === 'Amoblada') {
+        if (bedSel && bedSel.value === 'Sin cama') bedSel.value = capNum >= 2 ? 'Cama doble' : 'Cama plaza y media';
+        if (deskChk) deskChk.checked = true;
+        if (closetChk) closetChk.checked = true;
+      }
+      return;
+    }
+    const presetSlotAttr = event.target.getAttribute?.('data-room-preset-slot');
+    if (presetSlotAttr) {
+      const slot = Number(presetSlotAttr) || 1;
+      const sfx = slot === 1 ? '' : String(slot);
+      const val = event.target.value || (slot === 1 ? 'room-5' : slot === 2 ? 'detail' : 'detail-side');
+      const imgHidden = document.getElementById(`modal-room-image${sfx}`);
+      const imgPrev = document.getElementById(`modal-room-image${sfx}-preview`);
+      const imgFile = document.getElementById(`modal-room-image${sfx}-file`);
       if (imgHidden) imgHidden.value = val;
       if (imgPrev) imgPrev.src = roomImg(val);
       if (imgFile) imgFile.value = '';
       return;
     }
-    if (event.target.id === 'modal-room-image-file') {
-      const file = event.target.files?.[0];
+    const uploadFileToRoomSlot = (file, slot) => {
       if (!file) return;
-      const imgHidden = document.getElementById('modal-room-image');
-      const imgPrev = document.getElementById('modal-room-image-preview');
+      const sfx = slot === 1 ? '' : String(slot);
+      const imgHidden = document.getElementById(`modal-room-image${sfx}`);
+      const imgPrev = document.getElementById(`modal-room-image${sfx}-preview`);
       const reader = new FileReader();
       reader.onload = () => {
         if (typeof reader.result === 'string') {
@@ -1739,15 +1944,35 @@
             if (json && json.ok && json.image) {
               if (imgHidden) imgHidden.value = json.image;
               if (imgPrev) imgPrev.src = roomImg(json.image);
-              toast('Imagen de la habitación cargada correctamente.');
+              toast(`Foto ${slot} cargada correctamente.`);
             } else {
-              toast(json?.error || 'Imagen lista en modo local.');
+              toast(json?.error || `Foto ${slot} lista en modo local.`);
             }
           })
           .catch(() => {
-            toast('Imagen de la habitación cargada correctamente.');
+            toast(`Foto ${slot} cargada correctamente.`);
           });
       }
+    };
+    const fileSlotAttr = event.target.getAttribute?.('data-room-img-slot');
+    if (fileSlotAttr) {
+      const files = Array.from(event.target.files || []);
+      const startSlot = Number(fileSlotAttr) || 1;
+      if (files.length > 1) {
+        files.slice(0, 3).forEach((f, idx) => {
+          const targetSlot = Math.min(3, startSlot + idx);
+          uploadFileToRoomSlot(f, targetSlot);
+        });
+      } else if (files[0]) {
+        uploadFileToRoomSlot(files[0], startSlot);
+      }
+      return;
+    }
+    if (event.target.id === 'modal-room-multi-files') {
+      const files = Array.from(event.target.files || []).slice(0, 3);
+      if (!files.length) return;
+      files.forEach((f, idx) => uploadFileToRoomSlot(f, idx + 1));
+      toast(`Cargando ${files.length} ${files.length === 1 ? 'fotografía' : 'fotografías'}...`);
       return;
     }
     if (event.target.id === 'obs-target-type') {
@@ -1857,14 +2082,26 @@
         break;
       }
       case 'save-room': {
-        const res = await S.saveRoom({ ...values, isEditing: editingRoomMode });
+        const chk = id => Boolean(document.getElementById(id)?.checked);
+        const res = await S.saveRoom({
+          ...values,
+          isEditing: editingRoomMode,
+          wifi: chk('modal-room-wifi'),
+          hotWater: chk('modal-room-hotwater'),
+          utilitiesIncluded: chk('modal-room-utilities'),
+          desk: chk('modal-room-desk'),
+          closet: chk('modal-room-closet'),
+          kitchen: chk('modal-room-kitchen'),
+          laundry: chk('modal-room-laundry'),
+          privateEntry: chk('modal-room-private-entry')
+        });
         if (res && res.ok === false) {
           toast(res.error || 'La habitación ya se encuentra registrada');
           return;
         }
         document.getElementById('room-modal')?.close();
-        toast(`Habitación ${values.id} guardada en el catálogo (CU-02).`);
-        renderAdminRooms();
+        toast(`Habitación ${values.id} guardada con su configuración y 3 fotografías (CU-02).`);
+        render();
         break;
       }
       case 'create-tenant': {

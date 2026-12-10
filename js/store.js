@@ -1,8 +1,8 @@
 /* Estado de AlkiLix alineado con el Documento de Diseño, Documento de Análisis y ERS (CU-01 a CU-15). */
 (() => {
   'use strict';
-  const KEY = 'alkilix.clean.v6';
-  const SESSION = 'alkilix.clean.session.v6';
+  const KEY = 'alkilix.clean.v7';
+  const SESSION = 'alkilix.clean.session.v7';
   const clone = value => JSON.parse(JSON.stringify(value));
   const uid = prefix => `${prefix}-${Date.now().toString(36).toUpperCase().slice(-4)}`;
   const MONTHS_ES = ['', 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
@@ -44,82 +44,130 @@
       {
         id: '101',
         name: 'Olivo',
-        headline: 'Olivo, luz para tu día a día',
+        headline: 'Olivo · Amoblada con baño privado',
         neighborhood: 'Av. Floral',
         city: 'Puno',
         address: 'Av. Floral, cerca a la UNA Puno · Puno · Habitación 101',
         price: 200,
         size: 14,
         capacity: 1,
+        furnished: 'Amoblada',
+        bathroom: 'Baño privado',
         bed: 'Cama plaza y media',
         orientation: 'Exterior',
+        wifi: true,
+        hotWater: true,
+        utilitiesIncluded: true,
+        desk: true,
+        closet: true,
+        kitchen: true,
+        laundry: true,
+        privateEntry: false,
         status: 'Disponible',
         entry: 'Inmediata',
         entryFull: 'Entrada inmediata disponible',
         image: 'room-5',
+        image2: 'detail',
+        image3: 'detail-side',
         saved: false,
         metro: 'A 3 min a pie de la puerta principal de la UNA Puno',
         description1: 'Una habitación exterior, tranquila y llena de luz en Av. Floral, cerca de la UNA Puno. Cuenta con cama cómoda, armario amplio y un escritorio junto a la ventana: el rincón perfecto para estudiar o trabajar.',
-        description2: 'Compartirás un piso cuidado con otras personas, cocina equipada y wifi de alta velocidad. A 3 minutos a pie de la UNA Puno, cerca de comedores, librerías y movilidad urbana.'
+        description2: 'Incluye Wi-Fi de alta velocidad, agua caliente 24 h, acceso a cocina y lavandería.'
       },
       {
         id: '102',
         name: 'Jacaranda',
-        headline: 'Jacaranda, calma y calidez',
+        headline: 'Jacaranda · Amoblada con baño privado',
         neighborhood: 'Av. Sesquicentenario',
         city: 'Puno',
         address: 'Av. Sesquicentenario, frente a la UNA Puno · Puno · Habitación 102',
         price: 240,
         size: 15,
         capacity: 2,
+        furnished: 'Amoblada',
+        bathroom: 'Baño privado',
         bed: 'Cama doble',
         orientation: 'Exterior',
+        wifi: true,
+        hotWater: true,
+        utilitiesIncluded: true,
+        desk: true,
+        closet: true,
+        kitchen: true,
+        laundry: true,
+        privateEntry: false,
         status: 'Disponible',
         entry: 'Inmediata',
         entryFull: 'Entrada inmediata disponible',
         image: 'room-6',
+        image2: 'room-4',
+        image3: 'detail-side',
         saved: false,
         metro: 'A 2 min a pie de la Ciudad Universitaria UNA Puno',
         description1: 'Habitación acogedora y luminosa en Av. Sesquicentenario, a pasos de la UNA Puno, diseñada para ofrecer comodidad y concentración desde el primer día.',
-        description2: 'Piso compartido tranquilo con cocina equipada, salón amplio y excelente conexión con zonas universitarias y parques.'
+        description2: 'Incluye Wi-Fi de alta velocidad, agua caliente 24 h, acceso a cocina y lavandería.'
       },
       {
         id: '103',
         name: 'Kantuta',
-        headline: 'Kantuta, práctica y silenciosa',
+        headline: 'Kantuta · Semi-amoblada con baño compartido',
         neighborhood: 'Barrio San José',
         city: 'Puno',
         address: 'Barrio San José, cerca a la UNA Puno · Puno · Habitación 103',
         price: 220,
         size: 14,
         capacity: 1,
+        furnished: 'Semi-amoblada',
+        bathroom: 'Baño compartido',
         bed: 'Cama plaza y media',
         orientation: 'Interior luminosa',
+        wifi: true,
+        hotWater: true,
+        utilitiesIncluded: true,
+        desk: true,
+        closet: false,
+        kitchen: true,
+        laundry: true,
+        privateEntry: true,
         status: 'Disponible',
         entry: 'Inmediata',
         entryFull: 'Entrada inmediata disponible',
         image: 'room-1',
+        image2: 'detail',
+        image3: 'room-3',
         saved: false,
         metro: 'A 5 min a pie del campus universitario UNA Puno',
         description1: 'Espacio económico y silencioso en Barrio San José, ideal para estudiantes que buscan tranquilidad, escritorio amplio y servicios incluidos.',
-        description2: 'Ambiente ordenado con acceso independiente, internet fibra óptica y agua caliente todo el día.'
+        description2: 'Ambiente ordenado con entrada independiente, internet fibra óptica y agua caliente todo el día.'
       },
       {
         id: '104',
         name: 'Terraza',
-        headline: 'Terraza, amplitud con baño privado',
+        headline: 'Terraza · Amoblada con baño privado',
         neighborhood: 'Av. Floral',
         city: 'Puno',
         address: 'Av. Floral, zona universitaria · Puno · Habitación 104',
         price: 280,
         size: 18,
         capacity: 2,
+        furnished: 'Amoblada',
+        bathroom: 'Baño privado',
         bed: 'Cama doble',
-        orientation: 'Exterior',
+        orientation: 'Con balcón',
+        wifi: true,
+        hotWater: true,
+        utilitiesIncluded: true,
+        desk: true,
+        closet: true,
+        kitchen: true,
+        laundry: true,
+        privateEntry: true,
         status: 'Disponible',
         entry: 'Inmediata',
         entryFull: 'Entrada inmediata disponible',
         image: 'room-2',
+        image2: 'room-3',
+        image3: 'detail-side',
         saved: false,
         metro: 'A 4 min de la puerta principal de la UNA Puno',
         description1: 'Habitación amplia con excelente iluminación natural, baño privado, clóset empotrado y escritorio de estudio.',
@@ -437,18 +485,71 @@
       if (dup && !isEditing) {
         return { ok: false, error: 'La habitación ya se encuentra registrada' };
       }
+
+      const furnished = String(values.furnished || 'Amoblada').trim() || 'Amoblada';
+      const bathroom = String(values.bathroom || 'Baño privado').trim() || 'Baño privado';
+      const defaultBed = furnished === 'Sin amoblar' ? 'Sin cama' : (numCap >= 2 ? 'Cama doble' : 'Cama plaza y media');
+      const bed = String(values.bed || defaultBed).trim() || defaultBed;
+      const orientation = String(values.orientation || 'Exterior').trim() || 'Exterior';
+      const wifi = values.wifi !== undefined ? Boolean(values.wifi) : true;
+      const hotWater = values.hotWater !== undefined ? Boolean(values.hotWater) : true;
+      const utilitiesIncluded = values.utilitiesIncluded !== undefined ? Boolean(values.utilitiesIncluded) : true;
+      const desk = values.desk !== undefined ? Boolean(values.desk) : (furnished !== 'Sin amoblar');
+      const closet = values.closet !== undefined ? Boolean(values.closet) : (furnished !== 'Sin amoblar');
+      const kitchen = values.kitchen !== undefined ? Boolean(values.kitchen) : true;
+      const laundry = values.laundry !== undefined ? Boolean(values.laundry) : true;
+      const privateEntry = values.privateEntry !== undefined ? Boolean(values.privateEntry) : false;
+
+      const image = String(values.image || 'room-5').trim() || 'room-5';
+      const image2 = String(values.image2 || 'detail').trim() || 'detail';
+      const image3 = String(values.image3 || 'detail-side').trim() || 'detail-side';
+      const hood = String(values.neighborhood || 'Av. Floral').trim() || 'Av. Floral';
+      const metro = String(values.metro || '').trim() || `Cerca a la UNA Puno · ${hood}`;
+      const autoDesc1 = `Habitación ${orientation.toLowerCase()} (${furnished.toLowerCase()}, ${bathroom.toLowerCase()}) en ${hood}, con capacidad para hasta ${numCap} ${numCap === 1 ? 'persona' : 'personas'}.`;
+      const description1 = String(values.description1 || '').trim() || autoDesc1;
+      const extras = [];
+      if (wifi) extras.push('Wi-Fi de alta velocidad');
+      if (hotWater) extras.push('agua caliente 24 h');
+      if (kitchen) extras.push('acceso a cocina');
+      if (laundry) extras.push('lavandería');
+      if (privateEntry) extras.push('entrada independiente');
+      const description2 = extras.length
+        ? `Incluye ${extras.join(', ')}.`
+        : 'Ubicada en zona tranquila y segura de Puno, ideal para estudiar o trabajar.';
+      const headline = `${values.name || `Habitación ${roomId}`} · ${furnished} con ${bathroom.toLowerCase()}`;
+
       transact(d => {
         const existing = d.rooms.find(r => r.id === roomId);
         if (existing) {
           Object.assign(existing, {
             name: values.name || existing.name,
-            neighborhood: values.neighborhood || existing.neighborhood,
+            headline,
+            neighborhood: hood,
             price: Number(values.price) || existing.price,
             size: Number(values.size) || existing.size,
             capacity: numCap,
+            furnished,
+            bathroom,
+            bed,
+            orientation,
+            wifi,
+            hotWater,
+            utilitiesIncluded,
+            desk,
+            closet,
+            kitchen,
+            laundry,
+            privateEntry,
             status: values.status || existing.status,
             entry: values.entry || existing.entry,
-            image: values.image || existing.image
+            entryFull: values.entry || existing.entryFull || existing.entry,
+            image,
+            image2,
+            image3,
+            images: [image, image2, image3],
+            metro,
+            description1,
+            description2
           });
           return existing.id;
         }
@@ -456,27 +557,62 @@
         d.rooms.push({
           id,
           name: values.name || `Habitación ${id}`,
-          headline: `${values.name || 'Habitación'}, luz y confort`,
-          neighborhood: values.neighborhood || 'Av. Floral',
+          headline,
+          neighborhood: hood,
           city: 'Puno',
-          address: `Jr. Universitario, ${values.neighborhood || 'Av. Floral'} · Puno · Habitación ${id}`,
+          address: `Jr. Universitario, ${hood} · Puno · Habitación ${id}`,
           price: Number(values.price) || 200,
           size: Number(values.size) || 16,
           capacity: numCap,
-          bed: numCap >= 2 ? 'Cama doble' : 'Cama plaza y media',
-          orientation: 'Exterior',
+          furnished,
+          bathroom,
+          bed,
+          orientation,
+          wifi,
+          hotWater,
+          utilitiesIncluded,
+          desk,
+          closet,
+          kitchen,
+          laundry,
+          privateEntry,
           status: values.status || 'Disponible',
           entry: values.entry || 'Inmediata',
           entryFull: values.entry || 'Inmediata',
-          image: values.image || 'room-5',
+          image,
+          image2,
+          image3,
+          images: [image, image2, image3],
           saved: false,
-          metro: 'Conexión cercana de transporte',
-          description1: values.description || 'Habitación exterior luminosa, completamente equipada con cama doble, armario y zona de estudio.',
-          description2: 'Ubicada en un piso tranquilo y bien comunicado, con limpieza de zonas comunes y wifi de alta velocidad incluidos.'
+          metro,
+          description1,
+          description2
         });
         return id;
       });
-      const remote = await apiCall('/api/rooms', 'POST', values);
+
+      const payload = {
+        ...values,
+        capacity: numCap,
+        furnished,
+        bathroom,
+        bed,
+        orientation,
+        wifi,
+        hotWater,
+        utilitiesIncluded,
+        desk,
+        closet,
+        kitchen,
+        laundry,
+        privateEntry,
+        image,
+        image2,
+        image3,
+        metro,
+        description1
+      };
+      const remote = await apiCall('/api/rooms', 'POST', payload);
       if (remote && remote.ok === false) return remote;
       return { ok: true, id: roomId };
     },

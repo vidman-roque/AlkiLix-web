@@ -291,6 +291,24 @@ def init_db(force_reset: bool = False):
         cur.execute("SHOW COLUMNS FROM `habitacion` LIKE 'capacidad_personas';")
         if not cur.fetchone():
             cur.execute("ALTER TABLE `habitacion` ADD COLUMN `capacidad_personas` INT NOT NULL DEFAULT 1 AFTER `superficie`;")
+        room_extra_cols = [
+            ("mobiliario", "VARCHAR(40) NOT NULL DEFAULT 'Amoblada' AFTER `capacidad_personas`"),
+            ("tipo_bano", "VARCHAR(40) NOT NULL DEFAULT 'Baño privado' AFTER `mobiliario`"),
+            ("wifi", "TINYINT(1) NOT NULL DEFAULT 1 AFTER `orientacion`"),
+            ("agua_caliente", "TINYINT(1) NOT NULL DEFAULT 1 AFTER `wifi`"),
+            ("servicios_incluidos", "TINYINT(1) NOT NULL DEFAULT 1 AFTER `agua_caliente`"),
+            ("escritorio", "TINYINT(1) NOT NULL DEFAULT 1 AFTER `servicios_incluidos`"),
+            ("armario", "TINYINT(1) NOT NULL DEFAULT 1 AFTER `escritorio`"),
+            ("cocina", "TINYINT(1) NOT NULL DEFAULT 1 AFTER `armario`"),
+            ("lavanderia", "TINYINT(1) NOT NULL DEFAULT 1 AFTER `cocina`"),
+            ("entrada_independiente", "TINYINT(1) NOT NULL DEFAULT 0 AFTER `lavanderia`"),
+            ("imagen_2", "VARCHAR(255) NOT NULL DEFAULT 'detail' AFTER `imagen`"),
+            ("imagen_3", "VARCHAR(255) NOT NULL DEFAULT 'detail-side' AFTER `imagen_2`"),
+        ]
+        for col_name, col_def in room_extra_cols:
+            cur.execute(f"SHOW COLUMNS FROM `habitacion` LIKE '{col_name}';")
+            if not cur.fetchone():
+                cur.execute(f"ALTER TABLE `habitacion` ADD COLUMN `{col_name}` {col_def};")
         cur.execute("SHOW COLUMNS FROM `configuracion` LIKE 'gmail_user';")
         if not cur.fetchone():
             cur.execute("ALTER TABLE `configuracion` ADD COLUMN `gmail_user` VARCHAR(160) NOT NULL DEFAULT '' AFTER `correo`;")
@@ -447,12 +465,29 @@ def fetch_full_state():
                 "price": float(row["precio_mensual"]),
                 "size": int(row["superficie"]),
                 "capacity": int(row.get("capacidad_personas") or 1),
+                "furnished": row.get("mobiliario") or "Amoblada",
+                "bathroom": row.get("tipo_bano") or "Baño privado",
                 "bed": row["cama"],
                 "orientation": row["orientacion"],
+                "wifi": bool(row.get("wifi", 1)),
+                "hotWater": bool(row.get("agua_caliente", 1)),
+                "utilitiesIncluded": bool(row.get("servicios_incluidos", 1)),
+                "desk": bool(row.get("escritorio", 1)),
+                "closet": bool(row.get("armario", 1)),
+                "kitchen": bool(row.get("cocina", 1)),
+                "laundry": bool(row.get("lavanderia", 1)),
+                "privateEntry": bool(row.get("entrada_independiente", 0)),
                 "status": row["estado"],
                 "entry": row["entrada"],
                 "entryFull": row["entrada_completa"],
-                "image": row["imagen"],
+                "image": row["imagen"] or "room-5",
+                "image2": row.get("imagen_2") or "detail",
+                "image3": row.get("imagen_3") or "detail-side",
+                "images": [
+                    row["imagen"] or "room-5",
+                    row.get("imagen_2") or "detail",
+                    row.get("imagen_3") or "detail-side",
+                ],
                 "saved": bool(row["guardada"]),
                 "metro": row["metro"],
                 "description1": row["descripcion1"],
@@ -967,9 +1002,60 @@ def api_save_room():
     capacity = int(body.get("capacity") or 1)
     if capacity < 1:
         return jsonify({"ok": False, "error": "La capacidad de la habitación debe ser de al menos 1 persona."}), 400
+
+    def to_bool(val, default=True):
+        if val is None:
+            return 1 if default else 0
+        if isinstance(val, bool):
+            return 1 if val else 0
+        s = str(val).strip().lower()
+        if s in ("0", "false", "no", "off", ""):
+            return 0
+        return 1
+
+    furnished = str(body.get("furnished") or "Amoblada").strip() or "Amoblada"
+    bathroom = str(body.get("bathroom") or "Baño privado").strip() or "Baño privado"
+    default_bed = "Sin cama" if furnished == "Sin amoblar" else ("Cama doble" if capacity >= 2 else "Cama plaza y media")
+    bed = str(body.get("bed") or default_bed).strip() or default_bed
+    orientation = str(body.get("orientation") or "Exterior").strip() or "Exterior"
+    wifi = to_bool(body.get("wifi"), True)
+    hot_water = to_bool(body.get("hotWater"), True)
+    utilities_included = to_bool(body.get("utilitiesIncluded"), True)
+    desk = to_bool(body.get("desk"), furnished != "Sin amoblar")
+    closet = to_bool(body.get("closet"), furnished != "Sin amoblar")
+    kitchen = to_bool(body.get("kitchen"), True)
+    laundry = to_bool(body.get("laundry"), True)
+    private_entry = to_bool(body.get("privateEntry"), False)
+
     status = str(body.get("status") or "Disponible").strip()
     entry = str(body.get("entry") or "Inmediata").strip()
     image = str(body.get("image") or "room-5").strip() or "room-5"
+    image2 = str(body.get("image2") or "detail").strip() or "detail"
+    image3 = str(body.get("image3") or "detail-side").strip() or "detail-side"
+    metro = str(body.get("metro") or f"Cerca a la UNA Puno · {hood}").strip() or f"Cerca a la UNA Puno · {hood}"
+
+    auto_desc1 = (
+        f"Habitación {orientation.lower()} ({furnished.lower()}, {bathroom.lower()}) en {hood}, "
+        f"con capacidad para hasta {capacity} {'persona' if capacity == 1 else 'personas'}."
+    )
+    desc1 = str(body.get("description1") or "").strip() or auto_desc1
+    extras_txt = []
+    if wifi:
+        extras_txt.append("Wi-Fi de alta velocidad")
+    if hot_water:
+        extras_txt.append("agua caliente 24 h")
+    if kitchen:
+        extras_txt.append("acceso a cocina")
+    if laundry:
+        extras_txt.append("lavandería")
+    if private_entry:
+        extras_txt.append("entrada independiente")
+    desc2 = (
+        f"Incluye {', '.join(extras_txt)}."
+        if extras_txt
+        else "Ubicada en zona tranquila y segura de Puno, ideal para estudiar o trabajar."
+    )
+    headline = f"{name} · {furnished} con {bathroom.lower()}"
 
     conn = get_connection()
     with conn.cursor() as cur:
@@ -978,38 +1064,53 @@ def api_save_room():
             cur.execute(
                 """
                 UPDATE `habitacion`
-                SET `nombre` = %s, `ubicacion` = %s, `precio_mensual` = %s,
-                    `superficie` = %s, `capacidad_personas` = %s, `estado` = %s, `entrada` = %s, `imagen` = %s
+                SET `nombre` = %s, `titular` = %s, `ubicacion` = %s, `precio_mensual` = %s,
+                    `superficie` = %s, `capacidad_personas` = %s, `mobiliario` = %s, `tipo_bano` = %s,
+                    `cama` = %s, `orientacion` = %s, `wifi` = %s, `agua_caliente` = %s,
+                    `servicios_incluidos` = %s, `escritorio` = %s, `armario` = %s,
+                    `cocina` = %s, `lavanderia` = %s, `entrada_independiente` = %s,
+                    `estado` = %s, `entrada` = %s, `entrada_completa` = %s,
+                    `imagen` = %s, `imagen_2` = %s, `imagen_3` = %s,
+                    `metro` = %s, `descripcion1` = %s, `descripcion2` = %s
                 WHERE `numero` = %s;
                 """,
-                (name, hood, price, size, capacity, status, entry, image, room_id),
+                (
+                    name, headline, hood, price, size, capacity, furnished, bathroom,
+                    bed, orientation, wifi, hot_water, utilities_included, desk, closet,
+                    kitchen, laundry, private_entry, status, entry, entry,
+                    image, image2, image3, metro, desc1, desc2, room_id,
+                ),
             )
         else:
             cur.execute(
                 """
                 INSERT INTO `habitacion` (
                     `numero`, `nombre`, `titular`, `ubicacion`, `ciudad`, `direccion`,
-                    `precio_mensual`, `superficie`, `capacidad_personas`, `cama`, `orientacion`, `estado`,
-                    `entrada`, `entrada_completa`, `imagen`, `guardada`, `metro`,
+                    `precio_mensual`, `superficie`, `capacidad_personas`, `mobiliario`, `tipo_bano`,
+                    `cama`, `orientacion`, `wifi`, `agua_caliente`, `servicios_incluidos`,
+                    `escritorio`, `armario`, `cocina`, `lavanderia`, `entrada_independiente`,
+                    `estado`, `entrada`, `entrada_completa`,
+                    `imagen`, `imagen_2`, `imagen_3`, `guardada`, `metro`,
                     `descripcion1`, `descripcion2`
-                ) VALUES (%s, %s, %s, %s, 'Puno', %s, %s, %s, %s, %s, 'Exterior', %s, %s, %s, %s, 0, 'Conexión cercana de transporte', %s, %s)
+                ) VALUES (
+                    %s, %s, %s, %s, 'Puno', %s,
+                    %s, %s, %s, %s, %s,
+                    %s, %s, %s, %s, %s,
+                    %s, %s, %s, %s, %s,
+                    %s, %s, %s,
+                    %s, %s, %s, 0, %s,
+                    %s, %s
+                )
                 """,
                 (
-                    room_id,
-                    name,
-                    f"{name}, luz y confort",
-                    hood,
+                    room_id, name, headline, hood,
                     f"Jr. Universitario, {hood} · Puno · Habitación {room_id}",
-                    price,
-                    size,
-                    capacity,
-                    "Cama doble" if capacity >= 2 else "Cama plaza y media",
-                    status,
-                    entry,
-                    entry,
-                    image,
-                    f"Habitación exterior luminosa para hasta {capacity} {'persona' if capacity == 1 else 'personas'}, equipada con cama, armario y zona de estudio.",
-                    "Ubicada en un piso tranquilo y bien comunicado en Puno, con limpieza de zonas comunes y wifi de alta velocidad incluidos.",
+                    price, size, capacity, furnished, bathroom,
+                    bed, orientation, wifi, hot_water, utilities_included,
+                    desk, closet, kitchen, laundry, private_entry,
+                    status, entry, entry,
+                    image, image2, image3, metro,
+                    desc1, desc2,
                 ),
             )
     conn.close()
