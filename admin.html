@@ -8,12 +8,12 @@
   <meta name="description" content="AlkiLix Administración: gestiona habitaciones, disponibilidad, solicitudes y clientes en Puno, cerca de la UNA Puno.">
   <title>AlkiLix · Administración</title>
   <link rel="icon" href="logo/logoA.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="css/styles.css?v=4">
-  <script defer src="js/screens.js?v=4"></script>
-  <script defer src="js/store.js?v=4"></script>
-  <script defer src="js/ui.js?v=4"></script>
-  <script defer src="js/views.js?v=4"></script>
-  <script defer src="js/app.js?v=4"></script>
+  <link rel="stylesheet" href="css/styles.css?v=5">
+  <script defer src="js/screens.js?v=5"></script>
+  <script defer src="js/store.js?v=5"></script>
+  <script defer src="js/ui.js?v=5"></script>
+  <script defer src="js/views.js?v=5"></script>
+  <script defer src="js/app.js?v=5"></script>
 </head>
 
 <body data-portal="admin">
@@ -98,13 +98,44 @@
         <nav class="sidebar-nav" id="sidebar-nav-admin" aria-label="Menú de administración">
           <a href="#admin" data-nav="admin"><img class="icon" src="assets/icons/squares-four.svg" alt="">Resumen</a>
           <a href="#rooms" data-nav="rooms" class="active"><img class="icon" src="assets/icons/bed.svg" alt="">Habitaciones</a>
-          <a href="#requests" data-nav="requests"><img class="icon" src="assets/icons/envelope.svg" alt="">Solicitudes <span class="nav-count" id="admin-new-req-badge">0</span></a>
-          <a href="#tenants" data-nav="tenants"><img class="icon" src="assets/icons/users.svg" alt="">Inquilinos / Clientes</a>
-          <a href="#rentals" data-nav="rentals"><img class="icon" src="assets/icons/calendar-blank.svg" alt="">Alquileres</a>
-          <a href="#payments" data-nav="payments"><img class="icon" src="assets/icons/check-circle.svg" alt="">Pagos y Comprobantes</a>
-          <a href="#observations" data-nav="observations"><img class="icon" src="assets/icons/wrench.svg" alt="">Observaciones y Faltas</a>
-          <a href="#reports" data-nav="reports"><img class="icon" src="assets/icons/magnifying-glass.svg" alt="">Reportes y Búsqueda</a>
-          <a href="#settings" data-nav="settings"><img class="icon" src="assets/icons/gear-six.svg" alt="">Propietario / Ajustes</a>
+
+          <details class="sidebar-group" open>
+            <summary class="sidebar-group-toggle">
+              <img class="icon" src="assets/icons/users.svg" alt="">
+              <span>Clientes y Alquileres</span>
+              <span class="nav-count" id="admin-group-req-dot" hidden>0</span>
+              <i class="sidebar-chevron" aria-hidden="true">▾</i>
+            </summary>
+            <div class="sidebar-submenu">
+              <a href="#requests" data-nav="requests"><img class="icon" src="assets/icons/envelope.svg" alt="">Solicitudes <span class="nav-count" id="admin-new-req-badge">0</span></a>
+              <a href="#tenants" data-nav="tenants"><img class="icon" src="assets/icons/users.svg" alt="">Inquilinos / Clientes</a>
+              <a href="#rentals" data-nav="rentals"><img class="icon" src="assets/icons/calendar-blank.svg" alt="">Alquileres</a>
+            </div>
+          </details>
+
+          <details class="sidebar-group">
+            <summary class="sidebar-group-toggle">
+              <img class="icon" src="assets/icons/check-circle.svg" alt="">
+              <span>Pagos y Control</span>
+              <i class="sidebar-chevron" aria-hidden="true">▾</i>
+            </summary>
+            <div class="sidebar-submenu">
+              <a href="#payments" data-nav="payments"><img class="icon" src="assets/icons/check-circle.svg" alt="">Pagos y Comprobantes</a>
+              <a href="#observations" data-nav="observations"><img class="icon" src="assets/icons/wrench.svg" alt="">Observaciones y Faltas</a>
+            </div>
+          </details>
+
+          <details class="sidebar-group">
+            <summary class="sidebar-group-toggle">
+              <img class="icon" src="assets/icons/gear-six.svg" alt="">
+              <span>Reportes y Ajustes</span>
+              <i class="sidebar-chevron" aria-hidden="true">▾</i>
+            </summary>
+            <div class="sidebar-submenu">
+              <a href="#reports" data-nav="reports"><img class="icon" src="assets/icons/magnifying-glass.svg" alt="">Reportes y Búsqueda</a>
+              <a href="#settings" data-nav="settings"><img class="icon" src="assets/icons/gear-six.svg" alt="">Propietario / Ajustes</a>
+            </div>
+          </details>
         </nav>
       </div>
 

@@ -950,16 +950,26 @@
     if (avatar) avatar.textContent = u.initials || 'VR';
     if (userName) userName.textContent = u.name;
     if (userRole) userRole.textContent = isAdmin ? (isSuperAdmin ? 'Superadmin' : 'Administrador') : 'Cliente';
+    const groupReqDot = document.getElementById('admin-group-req-dot');
+    const pendingNewReqs = S.data.requests.filter(r => r.status === 'Nueva' && !r.attended).length;
     if (newReqBadge) {
-      const pendingNewReqs = S.data.requests.filter(r => r.status === 'Nueva' && !r.attended).length;
       newReqBadge.textContent = String(pendingNewReqs);
       newReqBadge.hidden = pendingNewReqs === 0;
     }
+    if (groupReqDot) {
+      groupReqDot.textContent = String(pendingNewReqs);
+      groupReqDot.hidden = pendingNewReqs === 0;
+    }
     renderNotifications(u, isAdmin);
 
+    const targetNav = meta.nav || currentKey;
     document.querySelectorAll('#sidebar .sidebar-nav a[data-nav]').forEach(a => {
-      const targetNav = meta.nav || currentKey;
       a.classList.toggle('active', a.getAttribute('data-nav') === targetNav);
+    });
+    document.querySelectorAll('#sidebar .sidebar-group').forEach(grp => {
+      const hasActiveChild = Boolean(grp.querySelector(`a[data-nav="${targetNav}"]`));
+      grp.classList.toggle('has-active', hasActiveChild);
+      if (hasActiveChild) grp.open = true;
     });
 
     const viewClient = document.getElementById('view-client');

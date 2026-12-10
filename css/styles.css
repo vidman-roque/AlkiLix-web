@@ -1432,11 +1432,110 @@ p {
   opacity: 0.85;
 }
 
-.sidebar.admin .sidebar-nav a:hover,
-.sidebar.admin .sidebar-nav a.active {
-  background: rgba(228, 161, 4, 0.18);
+.sidebar.admin .sidebar-nav a:hover {
+  background: rgba(255, 255, 255, 0.08);
   color: var(--white);
+}
+
+.sidebar.admin .sidebar-nav a.active {
+  background: rgba(228, 161, 4, 0.2);
+  color: var(--white);
+  font-weight: 600;
   box-shadow: inset 3px 0 0 var(--gold);
+}
+
+/* Grupos desplegables en la barra lateral (Sidebar Submenus) */
+.sidebar-group {
+  border-radius: 9px;
+  margin-top: 2px;
+}
+
+.sidebar-group-toggle {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7.5px 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.sidebar-group-toggle::-webkit-details-marker {
+  display: none;
+}
+
+.sidebar-group-toggle:hover {
+  background: var(--mint);
+  color: var(--ink);
+}
+
+.sidebar.admin .sidebar-group-toggle {
+  color: #e2e2e2;
+}
+
+.sidebar.admin .sidebar-group-toggle .icon {
+  filter: brightness(0) invert(1);
+  opacity: 0.85;
+}
+
+.sidebar.admin .sidebar-group-toggle:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--white);
+}
+
+.sidebar-group.has-active > .sidebar-group-toggle {
+  color: var(--ink);
+  background: var(--mint-soft);
+}
+
+.sidebar.admin .sidebar-group.has-active > .sidebar-group-toggle {
+  color: var(--gold);
+  background: rgba(228, 161, 4, 0.1);
+}
+
+.sidebar-chevron {
+  margin-left: auto;
+  font-style: normal;
+  font-size: 12px;
+  opacity: 0.75;
+  transform: rotate(-90deg);
+  transition: transform 0.18s ease;
+}
+
+.sidebar-group[open] > .sidebar-group-toggle .sidebar-chevron {
+  transform: rotate(0deg);
+}
+
+.sidebar-group[open] > .sidebar-group-toggle #admin-group-req-dot {
+  display: none !important;
+}
+
+.sidebar-submenu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 3px 0 4px 17px;
+  padding-left: 9px;
+  border-left: 1.5px solid var(--line);
+}
+
+.sidebar.admin .sidebar-submenu {
+  border-left-color: rgba(255, 255, 255, 0.15);
+}
+
+.sidebar-submenu a {
+  padding: 6px 9px;
+  font-size: 12px;
+}
+
+.sidebar-submenu a .icon {
+  width: 15px;
+  height: 15px;
 }
 
 .nav-count {
