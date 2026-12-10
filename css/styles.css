@@ -2927,30 +2927,72 @@ button:disabled {
   border-top: 1px solid var(--line);
 }
 
-/* ==================== TARJETAS DESPLEGABLES DEL PANEL ==================== */
+/* ==================== TARJETAS DESPLEGABLES DEL PANEL (colores del logo) ==================== */
+.ws-card.ws-collapsible {
+  background: #fffcf3;
+  border: 1px solid #ecdcae;
+  border-left: 4px solid var(--gold);
+  box-shadow: 0 4px 14px rgba(228, 161, 4, 0.08);
+  overflow: hidden;
+}
+
 .ws-card.ws-collapsible > .ws-card-head {
   cursor: pointer;
   user-select: none;
   position: relative;
-  padding-right: 46px;
+  margin: -22px -24px 18px;
+  padding: 15px 64px 15px 24px;
+  background: linear-gradient(90deg, #fbe8b0 0%, #fdf3d6 55%, #fff9ea 100%);
+  border-bottom: 2px solid var(--gold);
+  transition: background 0.18s ease;
+}
+
+.ws-card.ws-collapsible > .ws-card-head h2,
+.ws-card.ws-collapsible > .ws-card-head h3 {
+  color: var(--ink);
+}
+
+.ws-card.ws-collapsible > .ws-card-head .card-sub,
+.ws-card.ws-collapsible > .ws-card-head .muted-count {
+  color: #5c4a1c;
+}
+
+.ws-card.ws-collapsible > .ws-card-head:hover {
+  background: linear-gradient(90deg, #f8dc8a 0%, #fbe8b0 55%, #fdf3d6 100%);
+}
+
+/* Tablas y campos dentro de la tarjeta: fondo blanco para lectura clara */
+.ws-card.ws-collapsible .table-wrap,
+.ws-card.ws-collapsible .kpi-card {
+  background: var(--white);
+  border-radius: 10px;
+}
+
+.ws-card.ws-collapsible .figma-table th {
+  background: #141414;
+  color: #ffffff;
+}
+
+.ws-card.ws-collapsible .figma-table tbody tr:hover {
+  background: #fdf3d6;
 }
 
 .ws-collapse-btn {
   position: absolute;
   top: 50%;
-  right: 0;
+  right: 16px;
   transform: translateY(-50%);
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  border: 1px solid var(--line);
-  background: var(--white);
-  color: var(--ink);
+  border: 2px solid var(--gold);
+  background: #141414;
+  color: var(--gold);
   display: inline-grid;
   place-items: center;
   font-size: 15px;
   line-height: 1;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
 .ws-collapse-btn span {
@@ -2959,11 +3001,11 @@ button:disabled {
 }
 
 .ws-collapse-btn:hover {
-  background: var(--gold);
-  border-color: var(--gold);
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
 }
 
-.ws-card.ws-collapsible.is-collapsed > .ws-collapse-btn span,
 .ws-card.ws-collapsible.is-collapsed > .ws-card-head .ws-collapse-btn span {
   transform: rotate(-90deg);
 }
@@ -2972,17 +3014,26 @@ button:disabled {
   display: none !important;
 }
 
+.ws-card.ws-collapsible.is-collapsed {
+  padding-bottom: 0;
+  border-left-color: #141414;
+}
+
 .ws-card.ws-collapsible.is-collapsed > .ws-card-head {
   margin-bottom: 0;
+  border-bottom: 0;
 }
 
-.ws-card.ws-collapsible.is-collapsed {
-  padding-top: 16px;
-  padding-bottom: 16px;
-}
-
-.ws-card.ws-collapsible:not(.is-collapsed) > .ws-card-head:hover h2 {
-  color: var(--gold-dark);
+@media (max-width: 768px) {
+  .ws-card.ws-collapsible > .ws-card-head {
+    margin: -16px -14px 14px;
+    padding: 12px 56px 12px 14px;
+  }
+  .ws-collapse-btn {
+    right: 12px;
+    width: 30px;
+    height: 30px;
+  }
 }
 
 .ws-collapse-toolbar {
