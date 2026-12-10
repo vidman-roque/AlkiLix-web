@@ -150,6 +150,27 @@
     </tr>`;
   }
 
+  function collapsibleSection({ id, title, sub = '', metaHtml = '', defaultOpen = false, stateCtx = {} }, bodyHtml) {
+    const isOpen = stateCtx.panelStates && stateCtx.panelStates.has(id)
+      ? Boolean(stateCtx.panelStates.get(id))
+      : Boolean(defaultOpen);
+    return `<details class="ws-collapsible" id="panel-${e(id)}" data-panel-id="${e(id)}" ${isOpen ? 'open' : ''}>
+      <summary class="ws-collapsible-head">
+        <div class="ws-collapsible-title">
+          <span class="ws-chevron" aria-hidden="true">▸</span>
+          <div>
+            <h2>${e(title)}</h2>
+            ${sub ? `<p class="card-sub">${sub}</p>` : ''}
+          </div>
+        </div>
+        ${metaHtml ? `<div class="ws-collapsible-meta">${metaHtml}</div>` : ''}
+      </summary>
+      <div class="ws-collapsible-body">
+        ${bodyHtml}
+      </div>
+    </details>`;
+  }
+
   function renderExtraView(key, stateCtx = {}) {
     const u = S.user() || S.data.users[0];
 
@@ -426,12 +447,14 @@
         : ''}
 
       <div class="client-bottom-grid">
-        <section class="ws-card">
-          <div class="ws-card-head">
-            <h2>Estado de cuenta por período (CU-06)</h2>
-            ${badge(acc.estadoCuenta)}
-          </div>
-          <div class="table-wrap">
+        ${collapsibleSection({
+          id: 'client-periods',
+          title: 'Estado de cuenta por período (CU-06)',
+          sub: 'Cronograma mensual de cuotas de tu alquiler.',
+          metaHtml: badge(acc.estadoCuenta),
+          defaultOpen: Boolean(rm),
+          stateCtx
+        }, `<div class="table-wrap">
             <table class="figma-table">
               <thead>
                 <tr><th>PERÍODO</th><th>VENCIMIENTO</th><th>MONTO (S/)</th><th>ESTADO</th></tr>
@@ -447,15 +470,16 @@
                   : `<tr><td colspan="4" style="text-align:center;padding:18px;color:var(--muted)">Sin períodos generados todavía.</td></tr>`}
               </tbody>
             </table>
-          </div>
-        </section>
+          </div>`)}
 
-        <section class="ws-card">
-          <div class="ws-card-head">
-            <h2>Historial de pagos (CU-07)</h2>
-            <span class="muted-count">${acc.payments.length} pagos</span>
-          </div>
-          <div class="table-wrap">
+        ${collapsibleSection({
+          id: 'client-payments',
+          title: 'Historial de pagos y boletas (CU-07)',
+          sub: 'Pagos registrados y descarga de comprobantes.',
+          metaHtml: `<span class="muted-count">${acc.payments.length} pagos</span>`,
+          defaultOpen: acc.payments.length > 0,
+          stateCtx
+        }, `<div class="table-wrap">
             <table class="figma-table">
               <thead>
                 <tr><th>PERÍODO</th><th>MÉTODO / OPERACIÓN</th><th>MONTO (S/)</th><th>VALIDACIÓN / DOC.</th></tr>
@@ -477,8 +501,7 @@
                   : `<tr><td colspan="4" style="text-align:center;padding:18px;color:var(--muted)">No se registran pagos aún.</td></tr>`}
               </tbody>
             </table>
-          </div>
-        </section>
+          </div>`)}
       </div>`;
     }
 
@@ -509,103 +532,103 @@
       return `<div class="ws-page-head">
         <div>
           <h1>Inquilinos y clientes registrados (CU-03 / CU-06)</h1>
-          <p>Registra nuevos inquilinos, consulta su estado de cuenta o elimina usuarios registrados.</p>
+          <p>Despliega el formulario para registrar nuevos inquilinos, consulta el estado de cuenta individual o gestiona el directorio.</p>
+        </div>
+        <div class="actions">
+          <button type="button" class="button" data-command="open-collapsible" data-panel="tenants-create">Registrar inquilino +</button>
+          <button type="button" class="button secondary" data-command="open-collapsible" data-panel="tenants-account">Consultar estado de cuenta</button>
         </div>
       </div>
 
-      <div class="client-bottom-grid" style="margin-bottom:22px">
-        <section class="ws-card">
-          <div class="ws-card-head">
-            <div>
-              <h2>Registrar inquilino (CU-03)</h2>
-              <p class="card-sub">Valida DNI de 8 dígitos y evita duplicados.</p>
-            </div>
+      ${collapsibleSection({
+        id: 'tenants-create',
+        title: 'Registrar nuevo inquilino (CU-03)',
+        sub: 'Haz clic para desplegar el formulario · Valida DNI de 8 dígitos y evita duplicados.',
+        metaHtml: `<span class="badge available">Formulario CU-03</span>`,
+        defaultOpen: clients.length === 0,
+        stateCtx
+      }, `<form data-form="create-tenant" class="auth-form">
+          <div class="field-row-2">
+            <label class="field">
+              <span>Nombres y apellidos *</span>
+              <input type="text" name="nombres" placeholder="Ej. Vidman Roque" required>
+            </label>
+            <label class="field">
+              <span>DNI (8 dígitos) *</span>
+              <input type="text" name="dni" maxlength="8" pattern="\\d{8}" placeholder="70000003" required>
+            </label>
           </div>
-          <form data-form="create-tenant" class="auth-form">
-            <div class="field-row-2">
-              <label class="field">
-                <span>Nombres y apellidos *</span>
-                <input type="text" name="nombres" placeholder="Ej. Vidman Roque" required>
-              </label>
-              <label class="field">
-                <span>DNI (8 dígitos) *</span>
-                <input type="text" name="dni" maxlength="8" pattern="\\d{8}" placeholder="70000003" required>
-              </label>
-            </div>
-            <div class="field-row-2">
-              <label class="field">
-                <span>Teléfono *</span>
-                <input type="tel" name="telefono" placeholder="999000001" required>
-              </label>
-              <label class="field">
-                <span>Correo electrónico *</span>
-                <input type="email" name="correo" placeholder="cliente@alkilix.com" required>
-              </label>
-            </div>
-            <button type="submit" class="button">Registrar inquilino +</button>
-          </form>
-        </section>
-
-        <section class="ws-card">
-          <div class="ws-card-head">
-            <div>
-              <h2>Estado de cuenta del inquilino (CU-06)</h2>
-              <p class="card-sub">Periodos pagados, pendientes y vencidos.</p>
-            </div>
-            ${badge(acc.estadoCuenta)}
+          <div class="field-row-2">
+            <label class="field">
+              <span>Teléfono *</span>
+              <input type="tel" name="telefono" placeholder="999000001" required>
+            </label>
+            <label class="field">
+              <span>Correo electrónico *</span>
+              <input type="email" name="correo" placeholder="cliente@alkilix.com" required>
+            </label>
           </div>
-          <label class="field" style="margin-bottom:14px">
-            <span>Seleccionar inquilino</span>
-            <select id="account-tenant-select">
-              ${tenants.map(t => `<option value="${e(t.id)}" ${Number(t.id) === Number(selectedTenantId) ? 'selected' : ''}>${e(t.nombres)} · DNI ${e(t.dni)}</option>`).join('')}
-            </select>
-          </label>
-          <div class="kpi-grid-3" style="margin-bottom:14px">
-            <article class="kpi-card">
-              <div class="kpi-top"><span>Estado general</span></div>
-              <strong>${e(acc.estadoCuenta)}</strong>
-              <small>${e(acc.tenant?.nombres || '—')}</small>
-            </article>
-            <article class="kpi-card">
-              <div class="kpi-top"><span>Total pagado</span></div>
-              <strong>${euro(acc.totalPagado)}</strong>
-              <small>${acc.payments.length} pagos</small>
-            </article>
-            <article class="kpi-card">
-              <div class="kpi-top"><span>Saldo pendiente</span></div>
-              <strong>${euro(acc.totalPendiente)}</strong>
-              <small>${acc.periods.filter(p => p.estado !== 'Pagado').length} períodos</small>
-            </article>
-          </div>
-          <div class="table-wrap">
-            <table class="figma-table">
-              <thead>
-                <tr><th>PERÍODO</th><th>VENCIMIENTO</th><th>MONTO</th><th>ESTADO</th></tr>
-              </thead>
-              <tbody>
-                ${acc.periods.length
-                  ? acc.periods.map(p => `<tr>
-                      <td><strong>${e(p.periodo)}</strong></td>
-                      <td>${e(p.fechaVencimiento)}</td>
-                      <td>${euro(p.montoPeriodo)}</td>
-                      <td>${badge(p.estado)}</td>
-                    </tr>`).join('')
-                  : `<tr><td colspan="4" style="text-align:center;padding:14px;color:var(--muted)">El inquilino aún no tiene períodos de pago registrados.</td></tr>`}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      </div>
-
-      <section class="ws-card">
-        <div class="ws-card-head">
           <div>
-            <h2>Clientes e inquilinos registrados</h2>
-            <p class="card-sub">Listado general de usuarios con opción para eliminar.</p>
+            <button type="submit" class="button">Registrar inquilino +</button>
           </div>
-          <span class="muted-count">${clients.length} registrados</span>
+        </form>`)}
+
+      ${collapsibleSection({
+        id: 'tenants-account',
+        title: 'Estado de cuenta del inquilino (CU-06)',
+        sub: `Consulta períodos pagados, pendientes y vencidos (${e(acc.tenant?.nombres || 'Selecciona un inquilino')}).`,
+        metaHtml: badge(acc.estadoCuenta),
+        defaultOpen: false,
+        stateCtx
+      }, `<label class="field" style="margin-bottom:14px;max-width:420px">
+          <span>Seleccionar inquilino</span>
+          <select id="account-tenant-select">
+            ${tenants.map(t => `<option value="${e(t.id)}" ${Number(t.id) === Number(selectedTenantId) ? 'selected' : ''}>${e(t.nombres)} · DNI ${e(t.dni)}</option>`).join('')}
+          </select>
+        </label>
+        <div class="kpi-grid-3" style="margin-bottom:14px">
+          <article class="kpi-card">
+            <div class="kpi-top"><span>Estado general</span></div>
+            <strong>${e(acc.estadoCuenta)}</strong>
+            <small>${e(acc.tenant?.nombres || '—')}</small>
+          </article>
+          <article class="kpi-card">
+            <div class="kpi-top"><span>Total pagado</span></div>
+            <strong>${euro(acc.totalPagado)}</strong>
+            <small>${acc.payments.length} pagos</small>
+          </article>
+          <article class="kpi-card">
+            <div class="kpi-top"><span>Saldo pendiente</span></div>
+            <strong>${euro(acc.totalPendiente)}</strong>
+            <small>${acc.periods.filter(p => p.estado !== 'Pagado').length} períodos</small>
+          </article>
         </div>
         <div class="table-wrap">
+          <table class="figma-table">
+            <thead>
+              <tr><th>PERÍODO</th><th>VENCIMIENTO</th><th>MONTO</th><th>ESTADO</th></tr>
+            </thead>
+            <tbody>
+              ${acc.periods.length
+                ? acc.periods.map(p => `<tr>
+                    <td><strong>${e(p.periodo)}</strong></td>
+                    <td>${e(p.fechaVencimiento)}</td>
+                    <td>${euro(p.montoPeriodo)}</td>
+                    <td>${badge(p.estado)}</td>
+                  </tr>`).join('')
+                : `<tr><td colspan="4" style="text-align:center;padding:14px;color:var(--muted)">El inquilino aún no tiene períodos de pago registrados.</td></tr>`}
+            </tbody>
+          </table>
+        </div>`)}
+
+      ${collapsibleSection({
+        id: 'tenants-list',
+        title: 'Directorio de clientes e inquilinos registrados',
+        sub: 'Listado general con envío de credenciales, acceso directo a estado de cuenta y eliminación.',
+        metaHtml: `<span class="badge available">${clients.length} registrados</span>`,
+        defaultOpen: true,
+        stateCtx
+      }, `<div class="table-wrap">
           <table class="figma-table">
             <thead>
               <tr><th>CLIENTE / INQUILINO</th><th>DNI</th><th>CORREO / TELÉFONO</th><th>HABITACIÓN</th><th>ESTADO</th><th>ACCIÓN</th></tr>
@@ -617,7 +640,7 @@
                     const rmId = c.roomId || tn?.roomId;
                     return `<tr>
                       <td><strong>${e(c.name)}</strong></td>
-                      <td>${e(tn?.dni || '70000002')}</td>
+                      <td>${e(tn?.dni || '—')}</td>
                       <td>${e(c.email)} · ${e(c.phone || tn?.telefono || '—')}</td>
                       <td>${e(rmId ? 'Hab. ' + rmId : 'Sin asignar')}</td>
                       <td><span class="badge available">${e(c.status || 'Activo')}</span></td>
@@ -633,8 +656,7 @@
                 : `<tr><td colspan="6" style="text-align:center;padding:24px">No hay clientes registrados todavía.</td></tr>`}
             </tbody>
           </table>
-        </div>
-      </section>`;
+        </div>`)}`;
     }
 
     /* ==================== CU-04: ALQUILERES Y PERÍODOS DE PAGO ==================== */
@@ -643,101 +665,118 @@
       const tenants = S.data.tenants || [];
       const rentals = S.data.rentals || [];
       const periods = S.data.periods || [];
+      const rentalFilterId = stateCtx.rentalFilterId ? String(stateCtx.rentalFilterId) : '';
+      const filteredPeriods = rentalFilterId
+        ? periods.filter(p => String(p.rentalId) === rentalFilterId)
+        : periods;
+      const pendingPeriodsCount = periods.filter(p => p.estado === 'En validación').length;
 
       return `<div class="ws-page-head">
         <div>
           <h1>Alquileres y períodos de pago (CU-04)</h1>
-          <p>Asigna una habitación disponible a un inquilino, cambia su estado a «Ocupada» y genera sus períodos mensuales.</p>
+          <p>Gestiona contratos vigentes, despliega el formulario para nuevos alquileres o revisa las cuotas mensuales por contrato.</p>
+        </div>
+        <div class="actions">
+          <button type="button" class="button" data-command="open-collapsible" data-panel="rentals-create">Nuevo alquiler +</button>
+          <button type="button" class="button secondary" data-command="open-collapsible" data-panel="rentals-periods">Ver períodos de pago (${periods.length})</button>
         </div>
       </div>
 
-      <div class="client-bottom-grid" style="margin-bottom:22px">
-        <section class="ws-card">
-          <div class="ws-card-head">
-            <div>
-              <h2>Registrar nuevo alquiler (CU-04)</h2>
-              <p class="card-sub">FormularioAlquiler · Valida disponibilidad y vigencia de fechas.</p>
-            </div>
+      ${collapsibleSection({
+        id: 'rentals-create',
+        title: 'Registrar nuevo alquiler (CU-04)',
+        sub: 'Asigna una habitación disponible a un inquilino y genera automáticamente sus cuotas mensuales.',
+        metaHtml: `<span class="badge ${availRooms.length ? 'available' : 'occupied'}">${availRooms.length} hab. libres</span>`,
+        defaultOpen: rentals.length === 0,
+        stateCtx
+      }, `<form data-form="create-rental" class="auth-form">
+          <div class="field-row-2">
+            <label class="field">
+              <span>Habitación disponible *</span>
+              <select name="roomId" id="rental-room-select" required>
+                ${availRooms.length
+                  ? availRooms.map(r => `<option value="${e(r.id)}" data-price="${e(r.price)}">Hab. ${e(r.id)} · ${e(r.name)} (${euro(r.price)}/mes)</option>`).join('')
+                  : `<option value="">No hay habitaciones disponibles</option>`}
+              </select>
+            </label>
+            <label class="field">
+              <span>Inquilino *</span>
+              <select name="tenantId" required>
+                ${tenants.length
+                  ? tenants.map(t => `<option value="${e(t.id)}">${e(t.nombres)} · DNI ${e(t.dni)}</option>`).join('')
+                  : `<option value="">Registre un inquilino primero</option>`}
+              </select>
+            </label>
           </div>
-          <form data-form="create-rental" class="auth-form">
-            <div class="field-row-2">
-              <label class="field">
-                <span>Habitación disponible *</span>
-                <select name="roomId" id="rental-room-select" required>
-                  ${availRooms.length
-                    ? availRooms.map(r => `<option value="${e(r.id)}" data-price="${e(r.price)}">Hab. ${e(r.id)} · ${e(r.name)} (${euro(r.price)}/mes)</option>`).join('')
-                    : `<option value="">No hay habitaciones disponibles</option>`}
-                </select>
-              </label>
-              <label class="field">
-                <span>Inquilino *</span>
-                <select name="tenantId" required>
-                  ${tenants.length
-                    ? tenants.map(t => `<option value="${e(t.id)}">${e(t.nombres)} · DNI ${e(t.dni)}</option>`).join('')
-                    : `<option value="">Registre un inquilino primero</option>`}
-                </select>
-              </label>
-            </div>
-            <div class="field-row-2">
-              <label class="field">
-                <span>Fecha de inicio *</span>
-                <input type="date" name="fechaInicio" value="2026-12-01" required>
-              </label>
-              <label class="field">
-                <span>Fecha de vencimiento *</span>
-                <input type="date" name="fechaVencimiento" value="2027-02-28" required>
-              </label>
-            </div>
-            <div class="field-row-2">
-              <label class="field">
-                <span>Monto mensual (S/) *</span>
-                <input type="number" name="montoMensual" id="rental-monthly-amount" value="${e(availRooms[0]?.price || 200)}" min="200" required>
-              </label>
-              <label class="field">
-                <span>Monto de garantía (S/) *</span>
-                <input type="number" name="montoGarantia" value="${e(availRooms[0]?.price || 200)}" min="0" required>
-              </label>
-            </div>
-            <button type="submit" class="button" ${availRooms.length === 0 ? 'disabled' : ''}>Confirmar y registrar alquiler →</button>
-          </form>
-        </section>
-
-        <section class="ws-card">
-          <div class="ws-card-head">
-            <div>
-              <h2>Alquileres registrados</h2>
-              <p class="card-sub">AlquilerDAO · ${rentals.length} alquileres en el sistema.</p>
-            </div>
+          <div class="field-row-2">
+            <label class="field">
+              <span>Fecha de inicio *</span>
+              <input type="date" name="fechaInicio" value="2026-12-01" required>
+            </label>
+            <label class="field">
+              <span>Fecha de vencimiento *</span>
+              <input type="date" name="fechaVencimiento" value="2027-02-28" required>
+            </label>
           </div>
-          <div class="table-wrap">
-            <table class="figma-table">
-              <thead>
-                <tr><th>ALQUILER</th><th>HABITACIÓN</th><th>INQUILINO</th><th>VIGENCIA</th><th>MENSUALIDAD</th><th>ESTADO</th></tr>
-              </thead>
-              <tbody>
-                ${rentals.length
-                  ? rentals.map(a => `<tr>
-                      <td><strong>ALQ-${e(a.id)}</strong></td>
-                      <td><strong>${e(a.roomName || '')}</strong> · Hab. ${e(a.roomId)}</td>
-                      <td>${e(a.tenantName)}<br><small style="color:var(--muted)">DNI ${e(a.tenantDni || '')}</small></td>
-                      <td><strong>Inicio:</strong> ${e(monthYear(a.fechaInicio))}<br><strong>Fin:</strong> ${e(monthYear(a.fechaVencimiento))}</td>
-                      <td><strong>${euro(a.montoMensual)}</strong></td>
-                      <td>${badge(a.estado)}</td>
-                    </tr>`).join('')
-                  : `<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--muted)">Aún no hay alquileres registrados.</td></tr>`}
-              </tbody>
-            </table>
+          <div class="field-row-2">
+            <label class="field">
+              <span>Monto mensual (S/) *</span>
+              <input type="number" name="montoMensual" id="rental-monthly-amount" value="${e(availRooms[0]?.price || 200)}" min="200" required>
+            </label>
+            <label class="field">
+              <span>Monto de garantía (S/) *</span>
+              <input type="number" name="montoGarantia" value="${e(availRooms[0]?.price || 200)}" min="0" required>
+            </label>
           </div>
-        </section>
-      </div>
-
-      <section class="ws-card">
-        <div class="ws-card-head">
           <div>
-            <h2>Períodos de pago generados (Períodos mensuales de alquiler)</h2>
-            <p class="card-sub">Desde aquí puedes cobrar directamente en efectivo (S/) o validar depósitos pendientes de cada alquiler.</p>
+            <button type="submit" class="button" ${availRooms.length === 0 ? 'disabled' : ''}>Confirmar y registrar alquiler →</button>
           </div>
-          <span class="muted-count">${periods.length} períodos</span>
+        </form>`)}
+
+      ${collapsibleSection({
+        id: 'rentals-list',
+        title: 'Contratos de alquiler registrados',
+        sub: 'Contratos activos e históricos. Pulsa «Ver cuotas» para desplegar los períodos de un contrato.',
+        metaHtml: `<span class="badge available">${rentals.length} alquileres</span>`,
+        defaultOpen: true,
+        stateCtx
+      }, `<div class="table-wrap">
+          <table class="figma-table">
+            <thead>
+              <tr><th>ALQUILER</th><th>HABITACIÓN</th><th>INQUILINO</th><th>VIGENCIA</th><th>MENSUALIDAD</th><th>ESTADO</th><th>CUOTAS</th></tr>
+            </thead>
+            <tbody>
+              ${rentals.length
+                ? rentals.map(a => `<tr>
+                    <td><strong>ALQ-${e(a.id)}</strong></td>
+                    <td><strong>${e(a.roomName || '')}</strong> · Hab. ${e(a.roomId)}</td>
+                    <td>${e(a.tenantName)}<br><small style="color:var(--muted)">DNI ${e(a.tenantDni || '')}</small></td>
+                    <td><strong>Inicio:</strong> ${e(monthYear(a.fechaInicio))}<br><strong>Fin:</strong> ${e(monthYear(a.fechaVencimiento))}</td>
+                    <td><strong>${euro(a.montoMensual)}</strong></td>
+                    <td>${badge(a.estado)}</td>
+                    <td><button type="button" class="btn-link" data-command="filter-rental-periods" data-rental-id="${e(a.id)}">Ver cuotas ▾</button></td>
+                  </tr>`).join('')
+                : `<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--muted)">Aún no hay alquileres registrados.</td></tr>`}
+            </tbody>
+          </table>
+        </div>`)}
+
+      ${collapsibleSection({
+        id: 'rentals-periods',
+        title: 'Períodos de pago generados (Cuotas mensuales)',
+        sub: 'Filtra por contrato, cobra en efectivo (S/) o valida depósitos pendientes.',
+        metaHtml: `${pendingPeriodsCount ? `<span class="badge reserved">${pendingPeriodsCount} por validar</span>` : ''}<span class="muted-count">${filteredPeriods.length} períodos</span>`,
+        defaultOpen: pendingPeriodsCount > 0,
+        stateCtx
+      }, `<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+          <label class="field" style="min-width:260px;flex:1;max-width:420px">
+            <span>Filtrar cuotas por contrato de alquiler</span>
+            <select id="rental-period-filter">
+              <option value="" ${rentalFilterId === '' ? 'selected' : ''}>Todos los alquileres (${periods.length} períodos)</option>
+              ${rentals.map(a => `<option value="${e(a.id)}" ${String(a.id) === rentalFilterId ? 'selected' : ''}>ALQ-${e(a.id)} · ${e(a.tenantName)} (Hab. ${e(a.roomId)})</option>`).join('')}
+            </select>
+          </label>
+          ${rentalFilterId ? `<button type="button" class="button secondary small" data-command="filter-rental-periods" data-rental-id="">Mostrar todos</button>` : ''}
         </div>
         <div class="table-wrap">
           <table class="figma-table">
@@ -745,8 +784,8 @@
               <tr><th>ID</th><th>ALQUILER</th><th>PERÍODO</th><th>VENCIMIENTO</th><th>MONTO (S/)</th><th>ESTADO</th><th>COBRAR / VALIDAR</th></tr>
             </thead>
             <tbody>
-              ${periods.length
-                ? periods.map(p => {
+              ${filteredPeriods.length
+                ? filteredPeriods.map(p => {
                     const rental = rentals.find(a => Number(a.id) === Number(p.rentalId));
                     const payForPeriod = (S.data.payments || []).find(pay => Number(pay.periodId) === Number(p.id) && (pay.estadoValidacion || 'Validado') !== 'Rechazado');
                     const recForPeriod = payForPeriod ? (S.data.receipts || []).find(c => Number(c.paymentId) === Number(payForPeriod.id)) : null;
@@ -779,8 +818,7 @@
                 : `<tr><td colspan="7" style="text-align:center;padding:22px;color:var(--muted)">Registre un alquiler para generar sus períodos de pago.</td></tr>`}
             </tbody>
           </table>
-        </div>
-      </section>`;
+        </div>`)}`;
     }
 
     /* ==================== CU-05, CU-07, CU-10, CU-15: PAGOS EN SOLES, YAPE Y VALIDACIÓN DE DEPÓSITOS ==================== */
@@ -811,7 +849,11 @@
       return `<div class="ws-page-head">
         <div>
           <h1>Pagos y Comprobantes en Soles (S/)</h1>
-          <p>Registra pagos por Yape o Efectivo, valida depósitos bancarios pendientes y emite Comprobantes, Boletas (B001) o Facturas (F001).</p>
+          <p>Valida depósitos por Yape o banco, despliega el formulario para registrar cobros manuales y descarga Boletas (B001) o Facturas (F001).</p>
+        </div>
+        <div class="actions">
+          <button type="button" class="button" data-command="open-collapsible" data-panel="payments-create">Registrar pago manual +</button>
+          <button type="button" class="button secondary" data-command="open-collapsible" data-panel="payments-receipts">Ver comprobantes (${receipts.length})</button>
         </div>
       </div>
 
@@ -825,19 +867,19 @@
         <div class="admin-alert amber">
           <div>
             <strong>${pendingValidationCount} ${pendingValidationCount === 1 ? 'depósito pendiente' : 'depósitos pendientes'} de validación</strong>
-            <small>${pendingValidationCount ? 'Verifica el N° de operación en la tabla inferior y pulsa «Validar depósito».' : 'Todos los pagos y depósitos registrados se encuentran verificados.'}</small>
+            <small>${pendingValidationCount ? 'Verifica el N° de operación en el historial y pulsa «Validar depósito».' : 'Todos los pagos y depósitos registrados se encuentran verificados.'}</small>
           </div>
         </div>
       </div>
 
-      <section class="ws-card" style="margin-bottom:22px">
-        <div class="ws-card-head">
-          <div>
-            <h2>Registrar pago en Soles (CU-05 / CU-10 / CU-15)</h2>
-            <p class="card-sub">Selecciona el inquilino, su período pendiente y el método de pago (Yape, Efectivo o Validar depósito).</p>
-          </div>
-        </div>
-        <form data-form="create-payment" class="auth-form">
+      ${collapsibleSection({
+        id: 'payments-create',
+        title: 'Registrar pago en Soles (CU-05 / CU-10 / CU-15)',
+        sub: 'Haz clic para desplegar · Registra un cobro por Yape, Efectivo o Depósito bancario.',
+        metaHtml: `<span class="badge available">Formulario CU-05</span>`,
+        defaultOpen: payments.length === 0,
+        stateCtx
+      }, `<form data-form="create-payment" class="auth-form">
           <div class="field-row-2">
             <label class="field">
               <span>Inquilino *</span>
@@ -917,49 +959,16 @@
             </div>
           </div>
           ${pendingPeriods.length === 0 ? `<div class="actions"><a href="#rentals" class="button secondary">Ir a Alquileres para generar períodos →</a></div>` : ''}
-        </form>
-      </section>
+        </form>`)}
 
-      <section class="ws-card" style="margin-bottom:22px">
-        <div class="ws-card-head">
-          <div>
-            <h2>Comprobantes, boletas y facturas emitidas (CU-10 / CU-15)</h2>
-            <p class="card-sub">Importes en Soles (S/) con mes de inicio y fin de facturación. Haz clic en «Imprimir / PDF» para abrir el documento.</p>
-          </div>
-          <span class="muted-count">${receipts.length} emitidos</span>
-        </div>
-        <div class="table-wrap">
-          <table class="figma-table">
-            <thead>
-              <tr><th>NÚMERO / TIPO</th><th>INICIO — FIN FACTURA</th><th>CLIENTE / DOC.</th><th>TOTAL (S/)</th><th>ACCIÓN</th></tr>
-            </thead>
-            <tbody>
-              ${receipts.length
-                ? receipts.map(c => {
-                    const range = getRentalRangeForPayment(c.paymentId);
-                    return `<tr>
-                      <td><strong>${e(c.numero)}</strong><br>${badge(c.tipo)}</td>
-                      <td><small><strong>Inicio:</strong> ${e(range.startMonth)}<br><strong>Fin:</strong> ${e(range.endMonth)}</small></td>
-                      <td>${e(c.razonSocial || 'Vidman Roque')}<br><small style="color:var(--muted)">Doc: ${e(c.documentoTributario || '—')}</small></td>
-                      <td><strong>${euro(c.montoTotal)}</strong><br><small style="color:var(--muted)">IGV: ${euro(c.impuesto)}</small></td>
-                      <td><button type="button" class="button secondary small" data-command="print-receipt" data-id="${e(c.id)}">Imprimir / PDF ↗</button></td>
-                    </tr>`;
-                  }).join('')
-                : `<tr><td colspan="5" style="text-align:center;padding:22px;color:var(--muted)">Aún no se han emitido comprobantes.</td></tr>`}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section class="ws-card">
-        <div class="ws-card-head">
-          <div>
-            <h2>Historial de pagos y validación de depósitos (CU-07)</h2>
-            <p class="card-sub">Verifica los depósitos bancarios y pagos por Yape pendientes para aprobar el período y emitir la boleta.</p>
-          </div>
-          <span class="muted-count">${payments.length} pagos</span>
-        </div>
-        <div class="table-wrap">
+      ${collapsibleSection({
+        id: 'payments-history',
+        title: 'Historial de pagos y validación de depósitos (CU-07)',
+        sub: 'Verifica los depósitos bancarios y pagos por Yape pendientes para aprobar el período y emitir la boleta.',
+        metaHtml: `${pendingValidationCount ? `<span class="badge reserved">${pendingValidationCount} por validar</span>` : ''}<span class="badge available">${payments.length} pagos</span>`,
+        defaultOpen: true,
+        stateCtx
+      }, `<div class="table-wrap">
           <table class="figma-table">
             <thead>
               <tr><th>ID</th><th>INQUILINO / PERÍODO</th><th>MÉTODO / BANCO / OP.</th><th>MONTO (S/)</th><th>VALIDACIÓN</th><th>ACCIONES</th></tr>
@@ -988,8 +997,36 @@
                 : `<tr><td colspan="6" style="text-align:center;padding:22px;color:var(--muted)">No hay pagos registrados todavía.</td></tr>`}
             </tbody>
           </table>
-        </div>
-      </section>`;
+        </div>`)}
+
+      ${collapsibleSection({
+        id: 'payments-receipts',
+        title: 'Comprobantes, boletas y facturas emitidas (CU-10 / CU-15)',
+        sub: 'Importes en Soles (S/) con rango de facturación. Pulsa «Imprimir / PDF» para abrir el documento.',
+        metaHtml: `<span class="muted-count">${receipts.length} emitidos</span>`,
+        defaultOpen: false,
+        stateCtx
+      }, `<div class="table-wrap">
+          <table class="figma-table">
+            <thead>
+              <tr><th>NÚMERO / TIPO</th><th>INICIO — FIN FACTURA</th><th>CLIENTE / DOC.</th><th>TOTAL (S/)</th><th>ACCIÓN</th></tr>
+            </thead>
+            <tbody>
+              ${receipts.length
+                ? receipts.map(c => {
+                    const range = getRentalRangeForPayment(c.paymentId);
+                    return `<tr>
+                      <td><strong>${e(c.numero)}</strong><br>${badge(c.tipo)}</td>
+                      <td><small><strong>Inicio:</strong> ${e(range.startMonth)}<br><strong>Fin:</strong> ${e(range.endMonth)}</small></td>
+                      <td>${e(c.razonSocial || 'Vidman Roque')}<br><small style="color:var(--muted)">Doc: ${e(c.documentoTributario || '—')}</small></td>
+                      <td><strong>${euro(c.montoTotal)}</strong><br><small style="color:var(--muted)">IGV: ${euro(c.impuesto)}</small></td>
+                      <td><button type="button" class="button secondary small" data-command="print-receipt" data-id="${e(c.id)}">Imprimir / PDF ↗</button></td>
+                    </tr>`;
+                  }).join('')
+                : `<tr><td colspan="5" style="text-align:center;padding:22px;color:var(--muted)">Aún no se han emitido comprobantes.</td></tr>`}
+            </tbody>
+          </table>
+        </div>`)}`;
     }
 
     /* ==================== CU-08 & CU-09: OBSERVACIONES Y FALTAS ==================== */
@@ -1003,99 +1040,105 @@
       return `<div class="ws-page-head">
         <div>
           <h1>Observaciones y faltas o incumplimientos (CU-08 / CU-09)</h1>
-          <p>Registra observaciones sobre una habitación o un inquilino {xor}, así como faltas a las normas de convivencia.</p>
+          <p>Despliega cualquiera de los formularios para registrar una observación {xor} o una falta de convivencia.</p>
+        </div>
+        <div class="actions">
+          <button type="button" class="button" data-command="open-collapsible" data-panel="obs-create">Nueva observación +</button>
+          <button type="button" class="button secondary" data-command="open-collapsible" data-panel="inc-create">Registrar falta +</button>
         </div>
       </div>
 
-      <div class="client-bottom-grid" style="margin-bottom:22px">
-        <section class="ws-card">
-          <div class="ws-card-head">
-            <div>
-              <h2>Registrar observación (CU-08 · Restricción {xor})</h2>
-              <p class="card-sub">Asociada exclusivamente a una Habitación o a un Inquilino.</p>
-            </div>
-          </div>
-          <form data-form="create-observation" class="auth-form">
-            <div class="field-row-2">
-              <label class="field">
-                <span>Asociar a *</span>
-                <select name="targetType" id="obs-target-type">
-                  <option value="room">Habitación</option>
-                  <option value="tenant">Inquilino</option>
-                </select>
-              </label>
-              <label class="field">
-                <span>Fecha *</span>
-                <input type="date" name="fecha" value="${e(todayIso)}" required>
-              </label>
-            </div>
-            <div class="field-row-2">
-              <label class="field" id="obs-room-field">
-                <span>Habitación</span>
-                <select name="roomId">
-                  ${rooms.map(r => `<option value="${e(r.id)}">Hab. ${e(r.id)} · ${e(r.name)}</option>`).join('')}
-                </select>
-              </label>
-              <label class="field" id="obs-tenant-field">
-                <span>Inquilino</span>
-                <select name="tenantId">
-                  ${tenants.map(t => `<option value="${e(t.id)}">${e(t.nombres)} (DNI ${e(t.dni)})</option>`).join('')}
-                </select>
-              </label>
-            </div>
+      ${collapsibleSection({
+        id: 'obs-create',
+        title: 'Registrar observación (CU-08 · Restricción {xor})',
+        sub: 'Asociada exclusivamente a una Habitación o a un Inquilino.',
+        metaHtml: `<span class="badge available">CU-08</span>`,
+        defaultOpen: false,
+        stateCtx
+      }, `<form data-form="create-observation" class="auth-form">
+          <div class="field-row-2">
             <label class="field">
-              <span>Descripción de la observación *</span>
-              <textarea name="descripcion" rows="3" placeholder="Detalle el estado de la habitación o incidencia observada..." required></textarea>
-            </label>
-            <button type="submit" class="button">Guardar observación +</button>
-          </form>
-        </section>
-
-        <section class="ws-card">
-          <div class="ws-card-head">
-            <div>
-              <h2>Registrar falta o incumplimiento (CU-09)</h2>
-              <p class="card-sub">Asociada a un inquilino por incumplimiento de normas de convivencia.</p>
-            </div>
-          </div>
-          <form data-form="create-incident" class="auth-form">
-            <div class="field-row-2">
-              <label class="field">
-                <span>Inquilino *</span>
-                <select name="tenantId" required>
-                  ${tenants.map(t => `<option value="${e(t.id)}">${e(t.nombres)} · DNI ${e(t.dni)}</option>`).join('')}
-                </select>
-              </label>
-              <label class="field">
-                <span>Fecha *</span>
-                <input type="date" name="fecha" value="${e(todayIso)}" required>
-              </label>
-            </div>
-            <label class="field">
-              <span>Tipo de falta *</span>
-              <select name="tipoFalta" required>
-                <option value="Retraso reiterado en el pago">Retraso reiterado en el pago</option>
-                <option value="Ruidos molestos / convivencia">Ruidos molestos / convivencia</option>
-                <option value="Daños al mobiliario o habitación">Daños al mobiliario o habitación</option>
-                <option value="Incumplimiento de normas de áreas comunes">Incumplimiento de normas de áreas comunes</option>
+              <span>Asociar a *</span>
+              <select name="targetType" id="obs-target-type">
+                <option value="room">Habitación</option>
+                <option value="tenant">Inquilino</option>
               </select>
             </label>
             <label class="field">
-              <span>Descripción detallada *</span>
-              <textarea name="descripcion" rows="3" placeholder="Describa los hechos ocurridos y compromisos..." required></textarea>
+              <span>Fecha *</span>
+              <input type="date" name="fecha" value="${e(todayIso)}" required>
             </label>
+          </div>
+          <div class="field-row-2">
+            <label class="field" id="obs-room-field">
+              <span>Habitación</span>
+              <select name="roomId">
+                ${rooms.map(r => `<option value="${e(r.id)}">Hab. ${e(r.id)} · ${e(r.name)}</option>`).join('')}
+              </select>
+            </label>
+            <label class="field" id="obs-tenant-field">
+              <span>Inquilino</span>
+              <select name="tenantId">
+                ${tenants.map(t => `<option value="${e(t.id)}">${e(t.nombres)} (DNI ${e(t.dni)})</option>`).join('')}
+              </select>
+            </label>
+          </div>
+          <label class="field">
+            <span>Descripción de la observación *</span>
+            <textarea name="descripcion" rows="3" placeholder="Detalle el estado de la habitación o incidencia observada..." required></textarea>
+          </label>
+          <div>
+            <button type="submit" class="button">Guardar observación +</button>
+          </div>
+        </form>`)}
+
+      ${collapsibleSection({
+        id: 'inc-create',
+        title: 'Registrar falta o incumplimiento (CU-09)',
+        sub: 'Notifica automáticamente al cliente por incumplimiento de normas de convivencia.',
+        metaHtml: `<span class="badge occupied">CU-09</span>`,
+        defaultOpen: false,
+        stateCtx
+      }, `<form data-form="create-incident" class="auth-form">
+          <div class="field-row-2">
+            <label class="field">
+              <span>Inquilino *</span>
+              <select name="tenantId" required>
+                ${tenants.map(t => `<option value="${e(t.id)}">${e(t.nombres)} · DNI ${e(t.dni)}</option>`).join('')}
+              </select>
+            </label>
+            <label class="field">
+              <span>Fecha *</span>
+              <input type="date" name="fecha" value="${e(todayIso)}" required>
+            </label>
+          </div>
+          <label class="field">
+            <span>Tipo de falta *</span>
+            <select name="tipoFalta" required>
+              <option value="Retraso reiterado en el pago">Retraso reiterado en el pago</option>
+              <option value="Ruidos molestos / convivencia">Ruidos molestos / convivencia</option>
+              <option value="Daños al mobiliario o habitación">Daños al mobiliario o habitación</option>
+              <option value="Incumplimiento de normas de áreas comunes">Incumplimiento de normas de áreas comunes</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Descripción detallada *</span>
+            <textarea name="descripcion" rows="3" placeholder="Describa los hechos ocurridos y compromisos..." required></textarea>
+          </label>
+          <div>
             <button type="submit" class="button">Registrar falta o incumplimiento +</button>
-          </form>
-        </section>
-      </div>
+          </div>
+        </form>`)}
 
       <div class="client-bottom-grid">
-        <section class="ws-card">
-          <div class="ws-card-head">
-            <h2>Historial de observaciones (CU-08)</h2>
-            <span class="muted-count">${observations.length} registros</span>
-          </div>
-          <div class="table-wrap">
+        ${collapsibleSection({
+          id: 'obs-history',
+          title: 'Historial de observaciones (CU-08)',
+          sub: 'Incidencias de mantenimiento y habitaciones.',
+          metaHtml: `<span class="muted-count">${observations.length} registros</span>`,
+          defaultOpen: true,
+          stateCtx
+        }, `<div class="table-wrap">
             <table class="figma-table">
               <thead>
                 <tr><th>FECHA</th><th>OBJETIVO {XOR}</th><th>DESCRIPCIÓN</th></tr>
@@ -1110,15 +1153,16 @@
                   : `<tr><td colspan="3" style="text-align:center;padding:18px;color:var(--muted)">Sin observaciones registradas.</td></tr>`}
               </tbody>
             </table>
-          </div>
-        </section>
+          </div>`)}
 
-        <section class="ws-card">
-          <div class="ws-card-head">
-            <h2>Historial de faltas o incumplimientos (CU-09)</h2>
-            <span class="muted-count">${incidents.length} registros</span>
-          </div>
-          <div class="table-wrap">
+        ${collapsibleSection({
+          id: 'inc-history',
+          title: 'Historial de faltas o incumplimientos (CU-09)',
+          sub: 'Notificaciones enviadas a inquilinos.',
+          metaHtml: `<span class="muted-count">${incidents.length} registros</span>`,
+          defaultOpen: true,
+          stateCtx
+        }, `<div class="table-wrap">
             <table class="figma-table">
               <thead>
                 <tr><th>FECHA</th><th>INQUILINO</th><th>TIPO DE FALTA</th><th>DESCRIPCIÓN</th></tr>
@@ -1134,8 +1178,7 @@
                   : `<tr><td colspan="4" style="text-align:center;padding:18px;color:var(--muted)">Sin faltas registradas.</td></tr>`}
               </tbody>
             </table>
-          </div>
-        </section>
+          </div>`)}
       </div>`;
     }
 
@@ -1149,116 +1192,123 @@
       return `<div class="ws-page-head">
         <div>
           <h1>Búsqueda general y reportes del sistema (CU-12 / CU-13)</h1>
-          <p>Busca por inquilino, habitación o alquiler, y exporta reportes operativos en Excel.</p>
+          <p>Busca por inquilino, habitación o alquiler, y despliega el generador para exportar reportes en Excel.</p>
+        </div>
+        <div class="actions">
+          <button type="button" class="button" data-command="open-collapsible" data-panel="reports-create">Generar reporte Excel ↓</button>
         </div>
       </div>
 
-      <div class="client-bottom-grid" style="margin-bottom:22px">
-        <section class="ws-card">
-          <div class="ws-card-head">
-            <div>
-              <h2>Búsqueda general (CU-12)</h2>
-              <p class="card-sub">Filtra por Nombre, DNI o N° de habitación.</p>
-            </div>
-            <span class="muted-count">${results.length} coincidencias</span>
+      ${collapsibleSection({
+        id: 'reports-search',
+        title: 'Búsqueda general en el sistema (CU-12)',
+        sub: 'Filtra por Nombre, DNI o N° de habitación.',
+        metaHtml: `<span class="badge available">${results.length} coincidencias</span>`,
+        defaultOpen: true,
+        stateCtx
+      }, `<form data-form="general-search" class="auth-form" style="margin-bottom:14px">
+          <div class="field-row-2">
+            <label class="field">
+              <span>Categoría</span>
+              <select name="category" id="general-search-category">
+                <option value="" ${searchCategory === '' ? 'selected' : ''}>Todas las categorías</option>
+                <option value="Inquilino" ${searchCategory === 'Inquilino' ? 'selected' : ''}>Inquilino</option>
+                <option value="Habitación" ${searchCategory === 'Habitación' ? 'selected' : ''}>Habitación</option>
+                <option value="Alquiler" ${searchCategory === 'Alquiler' ? 'selected' : ''}>Alquiler</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Criterio (Nombre, DNI o N° habitación)</span>
+              <input type="search" name="q" id="general-search-input" value="${e(searchQuery)}" placeholder="Ej. Vidman, 70000002 o 101">
+            </label>
           </div>
-          <form data-form="general-search" class="auth-form" style="margin-bottom:14px">
-            <div class="field-row-2">
-              <label class="field">
-                <span>Categoría</span>
-                <select name="category" id="general-search-category">
-                  <option value="" ${searchCategory === '' ? 'selected' : ''}>Todas las categorías</option>
-                  <option value="Inquilino" ${searchCategory === 'Inquilino' ? 'selected' : ''}>Inquilino</option>
-                  <option value="Habitación" ${searchCategory === 'Habitación' ? 'selected' : ''}>Habitación</option>
-                  <option value="Alquiler" ${searchCategory === 'Alquiler' ? 'selected' : ''}>Alquiler</option>
-                </select>
-              </label>
-              <label class="field">
-                <span>Criterio (Nombre, DNI o N° habitación)</span>
-                <input type="search" name="q" id="general-search-input" value="${e(searchQuery)}" placeholder="Ej. Vidman, 70000002 o 101">
-              </label>
-            </div>
+          <div>
             <button type="submit" class="button secondary">Buscar en el sistema</button>
-          </form>
-
-          <div class="table-wrap">
-            <table class="figma-table">
-              <thead>
-                <tr><th>CATEGORÍA</th><th>NOMBRE / TÍTULO</th><th>DETALLE</th><th>ESTADO</th></tr>
-              </thead>
-              <tbody>
-                ${results.length
-                  ? results.map(item => `<tr>
-                      <td><strong>${e(item.categoria)}</strong></td>
-                      <td>${e(item.titulo)}</td>
-                      <td><small>${e(item.detalle)}</small></td>
-                      <td>${badge(item.estado)}</td>
-                    </tr>`).join('')
-                  : `<tr><td colspan="4" style="text-align:center;padding:18px;color:var(--muted)">No se encontraron resultados para el criterio ingresado.</td></tr>`}
-              </tbody>
-            </table>
           </div>
-        </section>
+        </form>
 
-        <section class="ws-card">
-          <div class="ws-card-head">
-            <div>
-              <h2>Generar reporte del sistema (CU-13)</h2>
-              <p class="card-sub">Valida el rango de fechas y exporta directamente en Excel.</p>
-            </div>
+        <div class="table-wrap">
+          <table class="figma-table">
+            <thead>
+              <tr><th>CATEGORÍA</th><th>NOMBRE / TÍTULO</th><th>DETALLE</th><th>ESTADO</th></tr>
+            </thead>
+            <tbody>
+              ${results.length
+                ? results.map(item => `<tr>
+                    <td><strong>${e(item.categoria)}</strong></td>
+                    <td>${e(item.titulo)}</td>
+                    <td><small>${e(item.detalle)}</small></td>
+                    <td>${badge(item.estado)}</td>
+                  </tr>`).join('')
+                : `<tr><td colspan="4" style="text-align:center;padding:18px;color:var(--muted)">No se encontraron resultados para el criterio ingresado.</td></tr>`}
+            </tbody>
+          </table>
+        </div>`)}
+
+      ${collapsibleSection({
+        id: 'reports-create',
+        title: 'Generar reporte del sistema en Excel (CU-13)',
+        sub: 'Valida el rango de fechas y exporta directamente en Excel.',
+        metaHtml: `<span class="badge available">Excel (.csv)</span>`,
+        defaultOpen: false,
+        stateCtx
+      }, `<form data-form="create-report" class="auth-form">
+          <div class="field-row-2">
+            <label class="field">
+              <span>Tipo de reporte *</span>
+              <select name="tipo" required>
+                <option value="Pagos">Reporte de Pagos</option>
+                <option value="Deudas">Reporte de Deudas</option>
+                <option value="Ingresos por alquiler">Ingresos por alquiler</option>
+                <option value="Estado de habitaciones">Estado de habitaciones</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Formato de exportación *</span>
+              <select name="formato" required>
+                <option value="Excel" selected>Excel (.csv)</option>
+              </select>
+            </label>
           </div>
-          <form data-form="create-report" class="auth-form">
-            <div class="field-row-2">
-              <label class="field">
-                <span>Tipo de reporte *</span>
-                <select name="tipo" required>
-                  <option value="Pagos">Reporte de Pagos</option>
-                  <option value="Deudas">Reporte de Deudas</option>
-                  <option value="Ingresos por alquiler">Ingresos por alquiler</option>
-                  <option value="Estado de habitaciones">Estado de habitaciones</option>
-                </select>
-              </label>
-              <label class="field">
-                <span>Formato de exportación *</span>
-                <select name="formato" required>
-                  <option value="Excel" selected>Excel (.csv)</option>
-                </select>
-              </label>
-            </div>
-            <div class="field-row-2">
-              <label class="field">
-                <span>Fecha de inicio *</span>
-                <input type="date" name="fechaInicio" value="2026-01-01" required>
-              </label>
-              <label class="field">
-                <span>Fecha de fin *</span>
-                <input type="date" name="fechaFin" value="2027-12-31" required>
-              </label>
-            </div>
+          <div class="field-row-2">
+            <label class="field">
+              <span>Fecha de inicio *</span>
+              <input type="date" name="fechaInicio" value="2026-01-01" required>
+            </label>
+            <label class="field">
+              <span>Fecha de fin *</span>
+              <input type="date" name="fechaFin" value="2027-12-31" required>
+            </label>
+          </div>
+          <div>
             <button type="submit" class="button">Generar y descargar en Excel ↓</button>
-          </form>
-
-          <hr style="margin:20px 0;border:none;border-top:1px solid var(--border)">
-          <h3 style="margin-bottom:10px">Historial de reportes generados</h3>
-          <div class="table-wrap">
-            <table class="figma-table">
-              <thead>
-                <tr><th>TIPO</th><th>RANGO DE FECHAS</th><th>FORMATO</th><th>GENERADO</th></tr>
-              </thead>
-              <tbody>
-                ${reports.length
-                  ? reports.map(rep => `<tr>
-                      <td><strong>${e(rep.tipo)}</strong></td>
-                      <td><small>${e(rep.fechaInicio)} → ${e(rep.fechaFin)}</small></td>
-                      <td>${badge(rep.formato)}</td>
-                      <td><small>${e(rep.fechaGeneracion)}</small></td>
-                    </tr>`).join('')
-                  : `<tr><td colspan="4" style="text-align:center;padding:14px;color:var(--muted)">Aún no se han generado reportes.</td></tr>`}
-              </tbody>
-            </table>
           </div>
-        </section>
-      </div>`;
+        </form>`)}
+
+      ${collapsibleSection({
+        id: 'reports-history',
+        title: 'Historial de reportes generados',
+        sub: 'Bitácora de exportaciones realizadas.',
+        metaHtml: `<span class="muted-count">${reports.length} generados</span>`,
+        defaultOpen: false,
+        stateCtx
+      }, `<div class="table-wrap">
+          <table class="figma-table">
+            <thead>
+              <tr><th>TIPO</th><th>RANGO DE FECHAS</th><th>FORMATO</th><th>GENERADO</th></tr>
+            </thead>
+            <tbody>
+              ${reports.length
+                ? reports.map(rep => `<tr>
+                    <td><strong>${e(rep.tipo)}</strong></td>
+                    <td><small>${e(rep.fechaInicio)} → ${e(rep.fechaFin)}</small></td>
+                    <td>${badge(rep.formato)}</td>
+                    <td><small>${e(rep.fechaGeneracion)}</small></td>
+                  </tr>`).join('')
+                : `<tr><td colspan="4" style="text-align:center;padding:14px;color:var(--muted)">Aún no se han generado reportes.</td></tr>`}
+            </tbody>
+          </table>
+        </div>`)}`;
     }
 
     /* ==================== CU-01 & CU-14: PROPIETARIO Y CONFIGURACIÓN ==================== */
@@ -1269,72 +1319,74 @@
       return `<div class="ws-page-head">
         <div>
           <h1>Propietario y configuración del sistema (CU-01 / CU-14)</h1>
-          <p>Registra o actualiza los datos del propietario/responsable y los parámetros generales de AlkiLix.</p>
+          <p>Despliega cada bloque según lo que necesites configurar: propietario, parámetros y redes, Gmail o control de roles.</p>
         </div>
       </div>
 
-      <div class="client-bottom-grid">
-        <section class="ws-card">
-          <div class="ws-card-head">
-            <div>
-              <h2>Datos del propietario / responsable (CU-01)</h2>
-              <p class="card-sub">Clase PROPIETARIO · Valida DNI de 8 dígitos.</p>
-            </div>
-            <span class="badge available">Código #${e(owner.codigoPropietario || 1)}</span>
+      ${collapsibleSection({
+        id: 'settings-owner',
+        title: 'Datos del propietario / responsable (CU-01)',
+        sub: 'Clase PROPIETARIO · Valida DNI de 8 dígitos.',
+        metaHtml: `<span class="badge available">Código #${e(owner.codigoPropietario || 1)}</span>`,
+        defaultOpen: true,
+        stateCtx
+      }, `<form data-form="save-owner" class="auth-form">
+          <label class="field">
+            <span>Nombres y apellidos del propietario *</span>
+            <input type="text" name="nombres" value="${e(owner.nombres)}" required>
+          </label>
+          <div class="field-row-2">
+            <label class="field">
+              <span>DNI (8 dígitos) *</span>
+              <input type="text" name="dni" maxlength="8" pattern="\\d{8}" value="${e(owner.dni)}" required>
+            </label>
+            <label class="field">
+              <span>Teléfono de contacto *</span>
+              <input type="tel" name="telefono" value="${e(owner.telefono)}" required>
+            </label>
           </div>
-          <form data-form="save-owner" class="auth-form">
-            <label class="field">
-              <span>Nombres y apellidos del propietario *</span>
-              <input type="text" name="nombres" value="${e(owner.nombres)}" required>
-            </label>
-            <div class="field-row-2">
-              <label class="field">
-                <span>DNI (8 dígitos) *</span>
-                <input type="text" name="dni" maxlength="8" pattern="\\d{8}" value="${e(owner.dni)}" required>
-              </label>
-              <label class="field">
-                <span>Teléfono de contacto *</span>
-                <input type="tel" name="telefono" value="${e(owner.telefono)}" required>
-              </label>
-            </div>
-            <label class="field">
-              <span>Correo electrónico *</span>
-              <input type="email" name="correo" value="${e(owner.correo)}" required>
-            </label>
+          <label class="field">
+            <span>Correo electrónico *</span>
+            <input type="email" name="correo" value="${e(owner.correo)}" required>
+          </label>
+          <div>
             <button type="submit" class="button">Guardar datos del propietario (CU-01)</button>
-          </form>
-        </section>
-
-        <section class="ws-card">
-          <div class="ws-card-head">
-            <div>
-              <h2>Parámetros generales de AlkiLix</h2>
-              <p class="card-sub">Información comercial mostrada en el portal.</p>
-            </div>
           </div>
-          <form data-form="save-settings" class="auth-form">
+        </form>`)}
+
+      ${collapsibleSection({
+        id: 'settings-general',
+        title: 'Parámetros generales y redes sociales (TikTok y Facebook)',
+        sub: 'Información comercial mostrada en el portal público.',
+        metaHtml: `<span class="muted-count">Portal y redes</span>`,
+        defaultOpen: false,
+        stateCtx
+      }, `<form data-form="save-settings" class="auth-form">
+          <div class="field-row-2">
             <label class="field"><span>Nombre comercial</span><input type="text" name="name" value="${e(s.name)}"></label>
             <label class="field"><span>Responsable</span><input type="text" name="owner" value="${e(s.owner)}"></label>
+          </div>
+          <div class="field-row-2">
             <label class="field"><span>Zonas activas</span><input type="text" name="address" value="${e(s.address)}"></label>
             <label class="field"><span>Correo de atención</span><input type="email" name="email" value="${e(s.email)}"></label>
-            <div class="field-row-2">
-              <label class="field"><span>Link de TikTok</span><input type="url" name="tiktokUrl" value="${e(s.tiktokUrl || 'https://www.tiktok.com/')}" placeholder="https://www.tiktok.com/@alkilix"></label>
-              <label class="field"><span>Link de Facebook</span><input type="url" name="facebookUrl" value="${e(s.facebookUrl || 'https://www.facebook.com/')}" placeholder="https://www.facebook.com/alkilix"></label>
-            </div>
-            <button type="submit" class="button secondary">Guardar configuración y redes</button>
-          </form>
-        </section>
-      </div>
-
-      <section class="ws-card" style="margin-top:22px">
-        <div class="ws-card-head">
-          <div>
-            <h2>Conexión con Google / Gmail (Envío real de correos)</h2>
-            <p class="card-sub">Conecta tu cuenta Gmail para enviar credenciales de inquilinos, respuestas de solicitudes y avisos directamente desde AlkiLix.</p>
           </div>
-          <span class="badge ${s.gmailConfigured ? 'available' : 'reserved'}">${s.gmailConfigured ? 'Gmail conectado' : 'Sin configurar'}</span>
-        </div>
-        <form data-form="save-gmail-config" class="auth-form">
+          <div class="field-row-2">
+            <label class="field"><span>Link de TikTok</span><input type="url" name="tiktokUrl" value="${e(s.tiktokUrl || 'https://www.tiktok.com/')}" placeholder="https://www.tiktok.com/@alkilix"></label>
+            <label class="field"><span>Link de Facebook</span><input type="url" name="facebookUrl" value="${e(s.facebookUrl || 'https://www.facebook.com/')}" placeholder="https://www.facebook.com/alkilix"></label>
+          </div>
+          <div>
+            <button type="submit" class="button secondary">Guardar configuración y redes</button>
+          </div>
+        </form>`)}
+
+      ${collapsibleSection({
+        id: 'settings-gmail',
+        title: 'Conexión con Google / Gmail (Envío real de correos)',
+        sub: 'Conecta tu cuenta Gmail para enviar credenciales, respuestas de solicitudes y avisos desde AlkiLix.',
+        metaHtml: `<span class="badge ${s.gmailConfigured ? 'available' : 'reserved'}">${s.gmailConfigured ? 'Gmail conectado' : 'Sin configurar'}</span>`,
+        defaultOpen: false,
+        stateCtx
+      }, `<form data-form="save-gmail-config" class="auth-form">
           <div class="field-row-2">
             <label class="field">
               <span>Tu correo Gmail *</span>
@@ -1350,18 +1402,16 @@
             <button type="submit" class="button">Guardar conexión Gmail</button>
             <button type="button" class="button secondary" data-command="test-gmail">Enviar correo de prueba</button>
           </div>
-        </form>
-      </section>
+        </form>`)}
 
-      <section class="ws-card" style="margin-top:22px">
-        <div class="ws-card-head">
-          <div>
-            <h2>Control de accesos y roles (Superadmin · CU-14)</h2>
-            <p class="card-sub">Acceso único en <code>/#login</code>. Desde aquí el Superadmin asigna el rol (Administrador o Cliente) y activa o desactiva accesos.</p>
-          </div>
-          <span class="badge available">${(S.data.users || []).length} usuarios</span>
-        </div>
-        <div class="table-wrap">
+      ${collapsibleSection({
+        id: 'settings-roles',
+        title: 'Control de accesos y roles (Superadmin · CU-14)',
+        sub: 'Asigna el rol (Administrador o Cliente) y activa o desactiva cuentas.',
+        metaHtml: `<span class="badge available">${(S.data.users || []).length} usuarios</span>`,
+        defaultOpen: false,
+        stateCtx
+      }, `<div class="table-wrap">
           <table class="figma-table">
             <thead>
               <tr><th>USUARIO</th><th>CORREO DE ACCESO</th><th>ROL</th><th>ESTADO</th></tr>
@@ -1392,8 +1442,7 @@
               }).join('')}
             </tbody>
           </table>
-        </div>
-      </section>`;
+        </div>`)}`;
     }
 
     return '';

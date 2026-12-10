@@ -21,6 +21,8 @@
   let reserveRoomId = '';
   let showReserveForm = false;
   let pendingReserveRoomId = '';
+  let rentalFilterId = '';
+  const panelStates = new Map();
   let toastTimer;
 
   const ADMIN_SEEN_KEY = 'alkilix.admin.notifs.seen.v1';
@@ -950,26 +952,16 @@
     if (avatar) avatar.textContent = u.initials || 'VR';
     if (userName) userName.textContent = u.name;
     if (userRole) userRole.textContent = isAdmin ? (isSuperAdmin ? 'Superadmin' : 'Administrador') : 'Cliente';
-    const groupReqDot = document.getElementById('admin-group-req-dot');
-    const pendingNewReqs = S.data.requests.filter(r => r.status === 'Nueva' && !r.attended).length;
     if (newReqBadge) {
+      const pendingNewReqs = S.data.requests.filter(r => r.status === 'Nueva' && !r.attended).length;
       newReqBadge.textContent = String(pendingNewReqs);
       newReqBadge.hidden = pendingNewReqs === 0;
     }
-    if (groupReqDot) {
-      groupReqDot.textContent = String(pendingNewReqs);
-      groupReqDot.hidden = pendingNewReqs === 0;
-    }
     renderNotifications(u, isAdmin);
 
-    const targetNav = meta.nav || currentKey;
     document.querySelectorAll('#sidebar .sidebar-nav a[data-nav]').forEach(a => {
+      const targetNav = meta.nav || currentKey;
       a.classList.toggle('active', a.getAttribute('data-nav') === targetNav);
-    });
-    document.querySelectorAll('#sidebar .sidebar-group').forEach(grp => {
-      const hasActiveChild = Boolean(grp.querySelector(`a[data-nav="${targetNav}"]`));
-      grp.classList.toggle('has-active', hasActiveChild);
-      if (hasActiveChild) grp.open = true;
     });
 
     const viewClient = document.getElementById('view-client');
@@ -985,7 +977,7 @@
     if (!isAdmin) {
       if (['clientRequests', 'clientSaved', 'clientRental', 'clientProfile'].includes(currentKey)) {
         viewExtra.hidden = false;
-        viewExtra.innerHTML = V.renderExtraView(currentKey, { accountTenantId, searchQuery, searchCategory, reserveRoomId, showReserveForm });
+        viewExtra.innerHTML = V.renderExtraView(currentKey, { accountTenantId, searchQuery, searchCategory, reserveRoomId, showReserveForm, panelStates, rentalFilterId });
         animate(viewExtra);
       } else if (viewClient) {
         viewClient.hidden = false;
@@ -998,7 +990,7 @@
       animate(viewAdminRequests);
     } else if (['tenants', 'rentals', 'payments', 'observations', 'reports', 'settings'].includes(currentKey) && viewExtra) {
       viewExtra.hidden = false;
-      viewExtra.innerHTML = V.renderExtraView(currentKey, { accountTenantId, paymentTenantId, searchQuery, searchCategory });
+      viewExtra.innerHTML = V.renderExtraView(currentKey, { accountTenantId, paymentTenantId, searchQuery, searchCategory, panelStates, rentalFilterId });
       if (currentKey === 'observations') syncObservationXorFields();
       animate(viewExtra);
     } else if (viewAdminRooms) {
@@ -1535,9 +1527,34 @@
         }
         break;
       }
+      case 'open-collapsible': {
+        const panelId = cmdBtn.getAttribute('data-panel') || '';
+        if (panelId) {
+          panelStates.set(panelId, true);
+          const det = document.getElementById(`panel-${panelId}`);
+          if (det) {
+            det.open = true;
+            det.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            const firstInput = det.querySelector('input:not([type="hidden"]), select, textarea');
+            if (firstInput) setTimeout(() => firstInput.focus({ preventScroll: true }), 180);
+          } else {
+            render();
+          }
+        }
+        break;
+      }
+      case 'filter-rental-periods': {
+        rentalFilterId = cmdBtn.getAttribute('data-rental-id') || '';
+        panelStates.set('rentals-periods', true);
+        render();
+        setTimeout(() => document.getElementById('panel-rentals-periods')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+        break;
+      }
       case 'inspect-tenant-account': {
         accountTenantId = Number(cmdBtn.getAttribute('data-id') || 1);
+        panelStates.set('tenants-account', true);
         render();
+        setTimeout(() => document.getElementById('panel-tenants-account')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
         break;
       }
       case 'send-tenant-credentials': {
@@ -1818,6 +1835,13 @@
     }
   }
 
+  document.addEventListener('toggle', event => {
+    const det = event.target;
+    if (det && det.tagName === 'DETAILS' && det.hasAttribute('data-panel-id')) {
+      panelStates.set(det.getAttribute('data-panel-id'), Boolean(det.open));
+    }
+  }, true);
+
   document.addEventListener('change', event => {
     if (event.target.id === 'catalog-sort-select') {
       catalogSort = event.target.value;
@@ -1891,6 +1915,13 @@
     }
     if (event.target.id === 'account-tenant-select') {
       accountTenantId = Number(event.target.value || 1);
+      panelStates.set('tenants-account', true);
+      render();
+      return;
+    }
+    if (event.target.id === 'rental-period-filter') {
+      rentalFilterId = String(event.target.value || '');
+      panelStates.set('rentals-periods', true);
       render();
       return;
     }
@@ -1903,6 +1934,7 @@
     }
     if (event.target.id === 'payment-tenant-select') {
       paymentTenantId = Number(event.target.value || 0);
+      panelStates.set('payments-create', true);
       render();
       return;
     }
