@@ -61,9 +61,11 @@ function get_pdo(): PDO {
 }
 
 function col_exists(PDO $pdo, string $table, string $column): bool {
-    $st = $pdo->prepare("SHOW COLUMNS FROM `{$table}` LIKE ?");
-    $st->execute([$column]);
-    return (bool)$st->fetch();
+    $st = $pdo->prepare(
+        "SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ? LIMIT 1"
+    );
+    $st->execute([$table, $column]);
+    return (bool)$st->fetchColumn();
 }
 
 function init_db(PDO $pdo, bool $forceReset = false): void {
@@ -624,6 +626,10 @@ function send_email_message(PDO $pdo, string $toEmail, string $subject, string $
     }
     return [false, 'No se pudo enviar el correo desde el servidor.'];
 }
+
+set_exception_handler(function (Throwable $ex): void {
+    respond(['ok' => false, 'error' => 'Error interno del servidor: ' . $ex->getMessage()], 500);
+});
 
 // ==================== ENRUTADOR PRINCIPAL ====================
 $pdo = get_pdo();
