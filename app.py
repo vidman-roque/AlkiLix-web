@@ -13,6 +13,7 @@ import subprocess
 import time
 from datetime import date, datetime
 from email.message import EmailMessage
+from urllib.parse import urlparse
 from flask import Flask, jsonify, redirect, request, send_from_directory
 import pymysql
 import pymysql.cursors
@@ -20,16 +21,38 @@ import pymysql.cursors
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 TEMPLATE_DIR = os.path.join(BASE_DIR, "templete")
 
-DB_CONFIG = {
-    "host": os.environ.get("DB_HOST", "127.0.0.1"),
-    "port": int(os.environ.get("DB_PORT", 3306)),
-    "user": os.environ.get("DB_USER", "root"),
-    "password": os.environ.get("DB_PASSWORD", ""),
-    "database": os.environ.get("DB_NAME", "alkilix"),
-    "charset": "utf8mb4",
-    "cursorclass": pymysql.cursors.DictCursor,
-    "autocommit": True,
-}
+
+def _build_db_config():
+    url = os.environ.get("MYSQL_URL") or os.environ.get("DATABASE_URL") or ""
+    if url.startswith("mysql"):
+        parsed = urlparse(url)
+        cfg = {
+            "host": parsed.hostname or "127.0.0.1",
+            "port": int(parsed.port or 3306),
+            "user": parsed.username or "root",
+            "password": parsed.password or "",
+            "database": (parsed.path or "/alkilix").lstrip("/") or "alkilix",
+            "charset": "utf8mb4",
+            "cursorclass": pymysql.cursors.DictCursor,
+            "autocommit": True,
+        }
+    else:
+        cfg = {
+            "host": os.environ.get("DB_HOST", "127.0.0.1"),
+            "port": int(os.environ.get("DB_PORT", 3306)),
+            "user": os.environ.get("DB_USER", "root"),
+            "password": os.environ.get("DB_PASSWORD", ""),
+            "database": os.environ.get("DB_NAME", "alkilix"),
+            "charset": "utf8mb4",
+            "cursorclass": pymysql.cursors.DictCursor,
+            "autocommit": True,
+        }
+    if str(os.environ.get("DB_SSL", "")).lower() in ("1", "true", "yes", "required"):
+        cfg["ssl"] = {"ssl": {}}
+    return cfg
+
+
+DB_CONFIG = _build_db_config()
 
 app = Flask(__name__, static_folder=None)
 
@@ -42,7 +65,7 @@ def get_connection(include_db: bool = True):
         return pymysql.connect(**cfg)
     except pymysql.err.OperationalError:
         xampp_mysqld = r"C:\xampp\mysql\bin\mysqld.exe"
-        if os.path.exists(xampp_mysqld):
+        if cfg.get("host") in ("127.0.0.1", "localhost") and os.path.exists(xampp_mysqld):
             subprocess.Popen(
                 [xampp_mysqld],
                 creationflags=getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0),
@@ -229,13 +252,21 @@ def generate_monthly_periods(cur, id_alquiler: int, start_str: str, end_str: str
 
 
 def init_db(force_reset: bool = False):
-    """Crea las 13 tablas en la base de datos MySQL 'alkilix'."""
-    conn = get_connection(include_db=False)
+    """Crea las 13 tablas en la base de datos MySQL configurada."""
+    db_name = DB_CONFIG["database"]
+    try:
+        conn = get_connection(include_db=False)
+        with conn.cursor() as c0:
+            c0.execute(
+                f"CREATE DATABASE IF NOT EXISTS `{db_name}` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+            )
+        conn.close()
+    except Exception:
+        pass
+
+    conn = get_connection(include_db=True)
     with conn.cursor() as cur:
-        cur.execute(
-            "CREATE DATABASE IF NOT EXISTS `alkilix` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
-        )
-        cur.execute("USE `alkilix`;")
+        cur.execute(f"USE `{db_name}`;")
 
         if force_reset:
             cur.execute("SET FOREIGN_KEY_CHECKS = 0;")
@@ -264,7 +295,13 @@ def init_db(force_reset: bool = False):
             for statement in sql_script.split(";"):
                 lines = [ln for ln in statement.splitlines() if ln.strip() and not ln.strip().startswith("--")]
                 stmt = "\n".join(lines).strip()
-                if stmt and not stmt.upper().startswith("INSERT"):
+                upper_stmt = stmt.upper()
+                if (
+                    stmt
+                    and not upper_stmt.startswith("INSERT")
+                    and not upper_stmt.startswith("CREATE DATABASE")
+                    and not upper_stmt.startswith("USE ")
+                ):
                     cur.execute(stmt)
 
         cur.execute("SELECT COUNT(*) AS c FROM `usuario`;")
@@ -1905,6 +1942,13 @@ def api_test_gmail():
 def api_reset():
     init_db(force_reset=True)
     return jsonify(fetch_full_state())
+
+
+if __name__ != "__main__":
+    try:
+        init_db()
+    except Exception as exc:
+        print(f"[AlkiLix] Aviso al inicializar BD en arranque WSGI: {exc}")
 
 
 if __name__ == "__main__":
