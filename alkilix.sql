@@ -24,7 +24,9 @@ CREATE TABLE IF NOT EXISTS `usuario` (
   `contrasena` VARCHAR(120) NOT NULL,
   `rol` VARCHAR(20) NOT NULL DEFAULT 'client',
   `estado` VARCHAR(20) NOT NULL DEFAULT 'Activo',
-  `habitacion_id` VARCHAR(20) DEFAULT NULL
+  `habitacion_id` VARCHAR(20) DEFAULT NULL,
+  `codigo_recuperacion` VARCHAR(20) DEFAULT NULL,
+  `recuperacion_expira` DATETIME DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- 3. Tabla HABITACIÓN

@@ -71,7 +71,7 @@ function init_db(PDO $pdo, bool $forceReset = false): void {
     if (!is_dir($flagDir)) {
         @mkdir($flagDir, 0755, true);
     }
-    $flagFile = $flagDir . '/.schema_ready_v2';
+    $flagFile = $flagDir . '/.schema_ready_v3';
     if (!$forceReset && file_exists($flagFile)) {
         return;
     }
@@ -138,6 +138,8 @@ function init_db(PDO $pdo, bool $forceReset = false): void {
         ['configuracion', 'gmail_app_password', "VARCHAR(160) NOT NULL DEFAULT '' AFTER `gmail_user`"],
         ['configuracion', 'tiktok_url', "VARCHAR(255) NOT NULL DEFAULT 'https://www.tiktok.com/' AFTER `gmail_app_password`"],
         ['configuracion', 'facebook_url', "VARCHAR(255) NOT NULL DEFAULT 'https://www.facebook.com/' AFTER `tiktok_url`"],
+        ['usuario', 'codigo_recuperacion', "VARCHAR(20) DEFAULT NULL AFTER `habitacion_id`"],
+        ['usuario', 'recuperacion_expira', "DATETIME DEFAULT NULL AFTER `codigo_recuperacion`"],
     ];
     foreach ($migrations as [$tbl, $col, $def]) {
         if (!col_exists($pdo, $tbl, $col)) {
@@ -794,6 +796,129 @@ if ($route === 'register' && $method === 'POST') {
         }
     }
     respond(['userId' => $userId, 'state' => fetch_full_state($pdo)]);
+}
+
+// 6b. POST /api/auth/forgot-password
+if ($route === 'auth/forgot-password' && $method === 'POST') {
+    $email = strtolower(trim((string)($body['email'] ?? '')));
+    if ($email === '' || strpos($email, '@') === false) {
+        respond(['ok' => false, 'error' => 'Ingresa un correo electrónico válido.'], 400);
+    }
+    $st = $pdo->prepare("SELECT * FROM `usuario` WHERE LOWER(`correo`) = ? LIMIT 1");
+    $st->execute([$email]);
+    $u = $st->fetch();
+    if (!$u) {
+        respond(['ok' => false, 'error' => 'No encontramos ninguna cuenta registrada con ese correo electrónico.'], 404);
+    }
+    $code = (string)random_int(100000, 999999);
+    $expires = date('Y-m-d H:i:s', time() + 900);
+    $pdo->prepare("UPDATE `usuario` SET `codigo_recuperacion` = ?, `recuperacion_expira` = ? WHERE `id_usuario` = ?")
+        ->execute([$code, $expires, $u['id_usuario']]);
+
+    $subject = 'AlkiLix · Código de recuperación de contraseña';
+    $msg = "Hola {$u['nombre_completo']},\n\n"
+         . "Recibimos una solicitud para restablecer tu contraseña en AlkiLix.\n"
+         . "Tu código de verificación de 6 dígitos es:\n\n"
+         . "    {$code}\n\n"
+         . "Este código es válido durante 15 minutos.\n\n"
+         . "Si no solicitaste este cambio, puedes ignorar este mensaje.\n\n"
+         . "Saludos,\nAlkiLix";
+    [$sent, $detail] = send_email_message($pdo, $u['correo'], $subject, $msg);
+    if ($sent) {
+        respond([
+            'ok' => true,
+            'sentByEmail' => true,
+            'message' => "Enviamos un código de 6 dígitos a {$u['correo']}. Revisa tu bandeja de entrada o carpeta de spam.",
+        ]);
+    }
+    respond([
+        'ok' => false,
+        'needsIdentityFallback' => true,
+        'error' => 'No se pudo enviar el correo en este momento. Usa la pestaña «Verificar con DNI o Teléfono» para restablecer tu contraseña de inmediato.',
+    ], 200);
+}
+
+// 6c. POST /api/auth/reset-password
+if ($route === 'auth/reset-password' && $method === 'POST') {
+    $email = strtolower(trim((string)($body['email'] ?? '')));
+    $mode = strtolower(trim((string)($body['mode'] ?? 'identity')));
+    $code = trim((string)($body['code'] ?? ''));
+    $verification = preg_replace('/\D+/', '', (string)($body['verification'] ?? '')) ?? '';
+    $newPassword = trim((string)($body['newPassword'] ?? ''));
+    $confirmPassword = trim((string)($body['confirmPassword'] ?? $newPassword));
+
+    if ($email === '' || strpos($email, '@') === false) {
+        respond(['ok' => false, 'error' => 'Ingresa tu correo electrónico registrado.'], 400);
+    }
+    if (strlen($newPassword) < 4) {
+        respond(['ok' => false, 'error' => 'La nueva contraseña debe tener al menos 4 caracteres.'], 400);
+    }
+    if ($newPassword !== $confirmPassword) {
+        respond(['ok' => false, 'error' => 'Las contraseñas ingresadas no coinciden.'], 400);
+    }
+
+    $st = $pdo->prepare("SELECT * FROM `usuario` WHERE LOWER(`correo`) = ? LIMIT 1");
+    $st->execute([$email]);
+    $u = $st->fetch();
+    if (!$u) {
+        respond(['ok' => false, 'error' => 'No existe una cuenta registrada con ese correo electrónico.'], 404);
+    }
+
+    if ($mode === 'code') {
+        $savedCode = trim((string)($u['codigo_recuperacion'] ?? ''));
+        $expRaw = trim((string)($u['recuperacion_expira'] ?? ''));
+        $nowStr = date('Y-m-d H:i:s');
+        if ($savedCode === '' || $code === '' || $code !== $savedCode) {
+            respond(['ok' => false, 'error' => 'El código de verificación es incorrecto.'], 400);
+        }
+        if ($expRaw !== '' && $expRaw < $nowStr) {
+            respond(['ok' => false, 'error' => 'El código ha expirado. Solicita uno nuevo o verifica con tu DNI/Teléfono.'], 400);
+        }
+    } else {
+        if (strlen($verification) < 6) {
+            respond(['ok' => false, 'error' => 'Ingresa tu DNI (8 dígitos) o tu número de teléfono registrado.'], 400);
+        }
+        $candidates = [];
+        $addCandidate = function(?string $raw) use (&$candidates): void {
+            $d = preg_replace('/\D+/', '', (string)$raw) ?? '';
+            if ($d !== '') {
+                $candidates[$d] = true;
+                if (strlen($d) >= 9) {
+                    $candidates[substr($d, -9)] = true;
+                }
+            }
+        };
+        $addCandidate($u['telefono'] ?? '');
+
+        $stI = $pdo->prepare("SELECT `dni`, `telefono` FROM `inquilino` WHERE LOWER(`correo`) = ?");
+        $stI->execute([$email]);
+        foreach ($stI->fetchAll() as $inq) {
+            $addCandidate($inq['dni'] ?? '');
+            $addCandidate($inq['telefono'] ?? '');
+        }
+
+        if ($u['id_usuario'] === 'u-vidman-admin' || in_array($u['rol'], ['admin', 'superadmin'], true)) {
+            foreach ($pdo->query("SELECT `dni`, `telefono` FROM `propietario`") as $pr) {
+                $addCandidate($pr['dni'] ?? '');
+                $addCandidate($pr['telefono'] ?? '');
+            }
+        }
+
+        $verTail9 = strlen($verification) >= 9 ? substr($verification, -9) : $verification;
+        if (!isset($candidates[$verification]) && !isset($candidates[$verTail9])) {
+            respond(['ok' => false, 'error' => 'El DNI o teléfono ingresado no coincide con los datos registrados en tu cuenta.'], 401);
+        }
+    }
+
+    $pdo->prepare("UPDATE `usuario` SET `contrasena` = ?, `codigo_recuperacion` = NULL, `recuperacion_expira` = NULL WHERE `id_usuario` = ?")
+        ->execute([$newPassword, $u['id_usuario']]);
+
+    respond([
+        'ok' => true,
+        'email' => $u['correo'],
+        'message' => '¡Contraseña restablecida con éxito! Ya puedes iniciar sesión con tu nueva contraseña.',
+        'state' => fetch_full_state($pdo),
+    ]);
 }
 
 // 7. POST /api/owners | PUT /api/settings

@@ -1747,9 +1747,64 @@
         });
         break;
       }
-      case 'recover-toast':
-        toast('Credenciales libres activadas: puedes ingresar con cualquier correo y contraseña.');
+      case 'recover-toast': {
+        const modal = document.getElementById('recover-password-modal');
+        if (!modal) {
+          toast('Opción de recuperación no disponible en esta vista.');
+          break;
+        }
+        const loginEmail = document.querySelector('#view-login input[name="email"]')?.value?.trim() || '';
+        const emailInput = document.getElementById('recover-email');
+        if (emailInput && loginEmail) emailInput.value = loginEmail;
+        const verInput = document.getElementById('recover-verification');
+        const codeInput = document.getElementById('recover-code');
+        const npInput = document.getElementById('recover-new-password');
+        const cpInput = document.getElementById('recover-confirm-password');
+        if (verInput) verInput.value = '';
+        if (codeInput) codeInput.value = '';
+        if (npInput) npInput.value = '';
+        if (cpInput) cpInput.value = '';
+        const stEl = document.getElementById('recover-code-status');
+        if (stEl) stEl.textContent = 'Recibirás un código de 6 dígitos válido por 15 minutos.';
+        setRecoverModalMode('identity');
+        modal.showModal();
         break;
+      }
+      case 'close-recover-modal': {
+        document.getElementById('recover-password-modal')?.close();
+        break;
+      }
+      case 'set-recover-mode': {
+        setRecoverModalMode(cmdBtn.getAttribute('data-mode') || 'identity');
+        break;
+      }
+      case 'send-recovery-code': {
+        const email = document.getElementById('recover-email')?.value?.trim() || '';
+        const stEl = document.getElementById('recover-code-status');
+        const btn = document.getElementById('recover-send-code-btn');
+        if (!email || !email.includes('@')) {
+          toast('Ingresa primero tu correo electrónico registrado.');
+          document.getElementById('recover-email')?.focus();
+          break;
+        }
+        if (btn) btn.disabled = true;
+        if (stEl) stEl.textContent = 'Enviando código de verificación a tu correo...';
+        S.requestPasswordRecoveryCode(email).then(res => {
+          if (btn) btn.disabled = false;
+          if (res && res.ok) {
+            if (stEl) stEl.textContent = res.message || 'Código enviado a tu correo.';
+            toast(res.message || 'Código de 6 dígitos enviado a tu correo.');
+            document.getElementById('recover-code')?.focus();
+          } else if (res && res.needsIdentityFallback) {
+            setRecoverModalMode('identity');
+            toast(res.error);
+          } else {
+            if (stEl) stEl.textContent = res?.error || 'No se pudo enviar el código.';
+            toast(res?.error || 'No se pudo enviar el código.');
+          }
+        });
+        break;
+      }
       case 'bell-toast': {
         const pop = document.getElementById('notif-popover');
         if (pop) {
@@ -1802,6 +1857,20 @@
         break;
     }
   });
+
+  function setRecoverModalMode(mode) {
+    const m = mode === 'code' ? 'code' : 'identity';
+    const modeInput = document.getElementById('recover-mode-input');
+    const idPane = document.getElementById('recover-identity-pane');
+    const codePane = document.getElementById('recover-code-pane');
+    const tabId = document.getElementById('recover-tab-identity');
+    const tabCode = document.getElementById('recover-tab-code');
+    if (modeInput) modeInput.value = m;
+    if (idPane) idPane.hidden = m !== 'identity';
+    if (codePane) codePane.hidden = m !== 'code';
+    if (tabId) tabId.className = m === 'identity' ? 'button small' : 'button secondary small';
+    if (tabCode) tabCode.className = m === 'code' ? 'button small' : 'button secondary small';
+  }
 
   function syncRoomModalSummaryPills() {
     const spacePill = document.getElementById('summary-pill-space');
@@ -2135,6 +2204,23 @@
         } else {
           go('client');
         }
+        break;
+      }
+      case 'reset-password': {
+        const res = await S.resetPassword(values);
+        if (!res || res.ok === false) {
+          toast(res?.error || 'No se pudo restablecer la contraseña.');
+          return;
+        }
+        document.getElementById('recover-password-modal')?.close();
+        const loginEmailEl = document.querySelector('#view-login input[name="email"]');
+        const loginPassEl = document.querySelector('#view-login input[name="password"]');
+        if (loginEmailEl && values.email) loginEmailEl.value = String(values.email).trim();
+        if (loginPassEl) {
+          loginPassEl.value = '';
+          loginPassEl.focus();
+        }
+        toast(res.message || '¡Contraseña actualizada! Ya puedes iniciar sesión.');
         break;
       }
       case 'client-reserve-pay': {

@@ -8,12 +8,13 @@ en una arquitectura de 3 capas (Presentación, Lógica de Negocio y Acceso a Dat
 import base64
 import json
 import os
+import random
 import re
 import smtplib
 import sqlite3
 import subprocess
 import time
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from email.message import EmailMessage
 from urllib.parse import urlparse
 from flask import Flask, jsonify, redirect, request, send_from_directory
@@ -437,6 +438,19 @@ def init_db(force_reset: bool = False):
             cur.execute("SHOW COLUMNS FROM `configuracion` LIKE 'facebook_url';")
             if not cur.fetchone():
                 cur.execute("ALTER TABLE `configuracion` ADD COLUMN `facebook_url` VARCHAR(255) NOT NULL DEFAULT 'https://www.facebook.com/' AFTER `tiktok_url`;")
+            cur.execute("SHOW COLUMNS FROM `usuario` LIKE 'codigo_recuperacion';")
+            if not cur.fetchone():
+                cur.execute("ALTER TABLE `usuario` ADD COLUMN `codigo_recuperacion` VARCHAR(20) DEFAULT NULL AFTER `habitacion_id`;")
+            cur.execute("SHOW COLUMNS FROM `usuario` LIKE 'recuperacion_expira';")
+            if not cur.fetchone():
+                cur.execute("ALTER TABLE `usuario` ADD COLUMN `recuperacion_expira` DATETIME DEFAULT NULL AFTER `codigo_recuperacion`;")
+        else:
+            cur.execute("PRAGMA table_info(`usuario`);")
+            u_cols = {r["name"] for r in cur.fetchall()}
+            if "codigo_recuperacion" not in u_cols:
+                cur.execute("ALTER TABLE `usuario` ADD COLUMN `codigo_recuperacion` VARCHAR(20) DEFAULT NULL;")
+            if "recuperacion_expira" not in u_cols:
+                cur.execute("ALTER TABLE `usuario` ADD COLUMN `recuperacion_expira` DATETIME DEFAULT NULL;")
     conn.close()
 
 
@@ -931,19 +945,13 @@ def api_login():
                 (password,),
             )
             user_row = cur.fetchone()
-        if not user_row:
-            if "admin" in email or "super" in email:
-                cur.execute("SELECT * FROM `usuario` WHERE `rol` IN ('superadmin', 'admin') LIMIT 1;")
-            else:
-                cur.execute("SELECT * FROM `usuario` WHERE `rol` = 'client' LIMIT 1;")
-            user_row = cur.fetchone()
     conn.close()
 
     if not user_row:
         return jsonify({"ok": False, "error": "Correo o usuario no registrado en AlkiLix."}), 404
     stored_pass = str(user_row.get("contrasena") or "").strip()
-    if stored_pass and stored_pass != "libre" and password and password != stored_pass:
-        return jsonify({"ok": False, "error": "Contraseña (DNI) incorrecta. Verifica tus credenciales."}), 401
+    if stored_pass and stored_pass != "libre" and password != stored_pass:
+        return jsonify({"ok": False, "error": "Contraseña incorrecta. Verifica tus credenciales o usa «¿Olvidaste tu contraseña?»."}), 401
     if str(user_row.get("estado") or "Activo").lower() != "activo":
         return jsonify({"ok": False, "error": "Tu acceso está inactivo. Contacta al Superadmin."}), 403
 
@@ -1036,6 +1044,143 @@ def api_register():
                 )
     conn.close()
     return jsonify({"userId": user_id, "state": fetch_full_state()})
+
+
+@app.route("/api/auth/forgot-password", methods=["POST"])
+def api_forgot_password():
+    """Genera y envía por correo un código temporal de 6 dígitos para restablecer la contraseña."""
+    body = request.get_json(silent=True) or {}
+    email = str(body.get("email") or "").strip().lower()
+    if not email or "@" not in email:
+        return jsonify({"ok": False, "error": "Ingresa un correo electrónico válido."}), 400
+
+    conn = get_connection()
+    with conn.cursor() as cur:
+        cur.execute("SELECT * FROM `usuario` WHERE LOWER(`correo`) = %s LIMIT 1;", (email,))
+        u = cur.fetchone()
+        if not u:
+            conn.close()
+            return jsonify({"ok": False, "error": "No encontramos ninguna cuenta registrada con ese correo electrónico."}), 404
+
+        code = f"{random.randint(100000, 999999)}"
+        expires = (datetime.now() + timedelta(minutes=15)).strftime("%Y-%m-%d %H:%M:%S")
+        cur.execute(
+            "UPDATE `usuario` SET `codigo_recuperacion` = %s, `recuperacion_expira` = %s WHERE `id_usuario` = %s;",
+            (code, expires, u["id_usuario"]),
+        )
+    conn.close()
+
+    subject = "AlkiLix · Código de recuperación de contraseña"
+    msg = (
+        f"Hola {u['nombre_completo']},\n\n"
+        f"Recibimos una solicitud para restablecer tu contraseña en AlkiLix.\n"
+        f"Tu código de verificación de 6 dígitos es:\n\n"
+        f"    {code}\n\n"
+        f"Este código es válido durante 15 minutos.\n\n"
+        f"Si no solicitaste este cambio, puedes ignorar este mensaje.\n\n"
+        f"Saludos,\nAlkiLix"
+    )
+    sent, detail = send_via_gmail(u["correo"], subject, msg)
+    if sent:
+        return jsonify({
+            "ok": True,
+            "sentByEmail": True,
+            "message": f"Enviamos un código de 6 dígitos a {u['correo']}. Revisa tu bandeja de entrada o carpeta de spam.",
+        })
+    return jsonify({
+        "ok": False,
+        "needsIdentityFallback": True,
+        "error": "El envío automático por correo no está configurado en este entorno. Usa la opción «Verificar con DNI o Teléfono» para restablecer tu contraseña de inmediato.",
+    }), 200
+
+
+@app.route("/api/auth/reset-password", methods=["POST"])
+def api_reset_password():
+    """Restablece la contraseña validando el código enviado al correo o el DNI/teléfono registrado."""
+    body = request.get_json(silent=True) or {}
+    email = str(body.get("email") or "").strip().lower()
+    mode = str(body.get("mode") or "identity").strip().lower()
+    code = str(body.get("code") or "").strip()
+    verification = re.sub(r"\D", "", str(body.get("verification") or ""))
+    new_password = str(body.get("newPassword") or "").strip()
+    confirm_password = str(body.get("confirmPassword") or new_password).strip()
+
+    if not email or "@" not in email:
+        return jsonify({"ok": False, "error": "Ingresa tu correo electrónico registrado."}), 400
+    if len(new_password) < 4:
+        return jsonify({"ok": False, "error": "La nueva contraseña debe tener al menos 4 caracteres."}), 400
+    if new_password != confirm_password:
+        return jsonify({"ok": False, "error": "Las contraseñas ingresadas no coinciden."}), 400
+
+    conn = get_connection()
+    with conn.cursor() as cur:
+        cur.execute("SELECT * FROM `usuario` WHERE LOWER(`correo`) = %s LIMIT 1;", (email,))
+        u = cur.fetchone()
+        if not u:
+            conn.close()
+            return jsonify({"ok": False, "error": "No existe una cuenta registrada con ese correo electrónico."}), 404
+
+        if mode == "code":
+            saved_code = str(u.get("codigo_recuperacion") or "").strip()
+            exp_raw = str(u.get("recuperacion_expira") or "").strip()
+            now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            if not saved_code or not code or code != saved_code:
+                conn.close()
+                return jsonify({"ok": False, "error": "El código de verificación es incorrecto."}), 400
+            if exp_raw and exp_raw < now_str:
+                conn.close()
+                return jsonify({"ok": False, "error": "El código ha expirado. Solicita uno nuevo o verifica con tu DNI/Teléfono."}), 400
+        else:
+            if len(verification) < 6:
+                conn.close()
+                return jsonify({"ok": False, "error": "Ingresa tu DNI (8 dígitos) o tu número de teléfono registrado."}), 400
+
+            candidates = set()
+            u_phone = re.sub(r"\D", "", str(u.get("telefono") or ""))
+            if u_phone:
+                candidates.add(u_phone)
+                if len(u_phone) >= 9:
+                    candidates.add(u_phone[-9:])
+
+            cur.execute("SELECT `dni`, `telefono` FROM `inquilino` WHERE LOWER(`correo`) = %s;", (email,))
+            for inq in cur.fetchall():
+                d = re.sub(r"\D", "", str(inq.get("dni") or ""))
+                ph = re.sub(r"\D", "", str(inq.get("telefono") or ""))
+                if d:
+                    candidates.add(d)
+                if ph:
+                    candidates.add(ph)
+                    if len(ph) >= 9:
+                        candidates.add(ph[-9:])
+
+            if u["id_usuario"] == "u-vidman-admin" or u.get("rol") in ("admin", "superadmin"):
+                cur.execute("SELECT `dni`, `telefono` FROM `propietario`;")
+                for pr in cur.fetchall():
+                    d = re.sub(r"\D", "", str(pr.get("dni") or ""))
+                    ph = re.sub(r"\D", "", str(pr.get("telefono") or ""))
+                    if d:
+                        candidates.add(d)
+                    if ph:
+                        candidates.add(ph)
+                        if len(ph) >= 9:
+                            candidates.add(ph[-9:])
+
+            ver_tail9 = verification[-9:] if len(verification) >= 9 else verification
+            if verification not in candidates and ver_tail9 not in candidates:
+                conn.close()
+                return jsonify({"ok": False, "error": "El DNI o teléfono ingresado no coincide con los datos registrados en tu cuenta."}), 401
+
+        cur.execute(
+            "UPDATE `usuario` SET `contrasena` = %s, `codigo_recuperacion` = NULL, `recuperacion_expira` = NULL WHERE `id_usuario` = %s;",
+            (new_password, u["id_usuario"]),
+        )
+    conn.close()
+    return jsonify({
+        "ok": True,
+        "email": u["correo"],
+        "message": "¡Contraseña restablecida con éxito! Ya puedes iniciar sesión con tu nueva contraseña.",
+        "state": fetch_full_state(),
+    })
 
 
 # CU-01: Registrar / Actualizar Propietario

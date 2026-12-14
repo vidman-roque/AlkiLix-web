@@ -371,14 +371,102 @@
         u = data.users.find(item => item.email.toLowerCase() === clean || item.name.toLowerCase() === clean);
       }
       if (!u) {
-        const isAdmin = /admin|super/.test(clean);
-        u = data.users.find(item => (isAdmin ? isAdminRole(item.role) : item.role === 'client')) || data.users[0];
+        return { ok: false, error: 'Correo o usuario no registrado en AlkiLix.' };
       }
-      if (u && String(u.status || 'Activo').toLowerCase() !== 'activo') {
+      if (u.password && u.password !== 'libre' && String(password || '') !== String(u.password)) {
+        return { ok: false, error: 'Contraseña incorrecta. Verifica tus credenciales o usa «¿Olvidaste tu contraseña?».' };
+      }
+      if (String(u.status || 'Activo').toLowerCase() !== 'activo') {
         return { ok: false, error: 'Tu acceso está inactivo. Contacta al Superadmin.' };
       }
       setSession(u);
       return u;
+    },
+    async requestPasswordRecoveryCode(email = '') {
+      const clean = String(email || '').trim().toLowerCase();
+      if (!clean || !clean.includes('@')) {
+        return { ok: false, error: 'Ingresa un correo electrónico válido.' };
+      }
+      const remote = await apiCall('/api/auth/forgot-password', 'POST', { email: clean });
+      if (remote) return remote;
+      const u = data.users.find(item => item.email?.toLowerCase() === clean);
+      if (!u) {
+        return { ok: false, error: 'No encontramos ninguna cuenta registrada con ese correo electrónico.' };
+      }
+      return {
+        ok: false,
+        needsIdentityFallback: true,
+        error: 'En modo demostración sin servidor de correo, usa «Con DNI o Teléfono» para restablecer tu contraseña.'
+      };
+    },
+    async resetPassword(values = {}) {
+      const email = String(values.email || '').trim().toLowerCase();
+      const mode = String(values.mode || 'identity').trim().toLowerCase();
+      const code = String(values.code || '').trim();
+      const verification = String(values.verification || '').replace(/\D+/g, '');
+      const newPassword = String(values.newPassword || '').trim();
+      const confirmPassword = String(values.confirmPassword || '').trim();
+
+      if (!email || !email.includes('@')) {
+        return { ok: false, error: 'Ingresa tu correo electrónico registrado.' };
+      }
+      if (newPassword.length < 4) {
+        return { ok: false, error: 'La nueva contraseña debe tener al menos 4 caracteres.' };
+      }
+      if (newPassword !== confirmPassword) {
+        return { ok: false, error: 'Las contraseñas ingresadas no coinciden.' };
+      }
+
+      const remote = await apiCall('/api/auth/reset-password', 'POST', {
+        email,
+        mode,
+        code,
+        verification,
+        newPassword,
+        confirmPassword
+      });
+      if (remote) return remote;
+
+      // Respaldo local (GitHub Pages / offline)
+      const u = data.users.find(item => item.email?.toLowerCase() === email);
+      if (!u) {
+        return { ok: false, error: 'No existe una cuenta registrada con ese correo electrónico.' };
+      }
+      if (verification.length < 6) {
+        return { ok: false, error: 'Ingresa tu DNI (8 dígitos) o tu teléfono registrado.' };
+      }
+      const candidates = new Set();
+      const pushDigits = val => {
+        const d = String(val || '').replace(/\D+/g, '');
+        if (d) {
+          candidates.add(d);
+          if (d.length >= 9) candidates.add(d.slice(-9));
+        }
+      };
+      pushDigits(u.phone);
+      data.tenants.filter(t => t.correo?.toLowerCase() === email).forEach(t => {
+        pushDigits(t.dni);
+        pushDigits(t.telefono);
+      });
+      if (u.id === 'u-vidman-admin' || isAdminRole(u.role)) {
+        (data.owners || []).forEach(o => {
+          pushDigits(o.dni);
+          pushDigits(o.telefono);
+        });
+      }
+      const vTail = verification.length >= 9 ? verification.slice(-9) : verification;
+      if (!candidates.has(verification) && !candidates.has(vTail)) {
+        return { ok: false, error: 'El DNI o teléfono ingresado no coincide con los datos registrados en tu cuenta.' };
+      }
+      transact(d => {
+        const target = d.users.find(item => item.id === u.id);
+        if (target) target.password = newPassword;
+      });
+      return {
+        ok: true,
+        email: u.email,
+        message: '¡Contraseña restablecida con éxito! Ya puedes iniciar sesión con tu nueva contraseña.'
+      };
     },
     async updateUserRole(userId, role) {
       if (String(userId) === 'u-vidman-admin') {
