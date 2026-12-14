@@ -8,7 +8,9 @@ en una arquitectura de 3 capas (Presentación, Lógica de Negocio y Acceso a Dat
 import base64
 import json
 import os
+import re
 import smtplib
+import sqlite3
 import subprocess
 import time
 from datetime import date, datetime
@@ -20,6 +22,63 @@ import pymysql.cursors
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 TEMPLATE_DIR = os.path.join(BASE_DIR, "templete")
+SQLITE_PATH = os.environ.get("SQLITE_PATH", os.path.join(BASE_DIR, "alkilix.db"))
+DB_ENGINE = os.environ.get("DB_ENGINE", "auto").strip().lower()
+
+
+class _SQLiteCursor:
+    """Adaptador de cursor SQLite compatible con la interfaz DictCursor de PyMySQL."""
+
+    def __init__(self, cur):
+        self._cur = cur
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        self.close()
+
+    def _adapt_sql(self, sql: str) -> str:
+        s = sql.replace("%s", "?")
+        s = re.sub(r"\bNOW\(\)", "CURRENT_TIMESTAMP", s, flags=re.IGNORECASE)
+        return s
+
+    def execute(self, sql: str, params=None):
+        adapted = self._adapt_sql(sql)
+        if params is not None:
+            return self._cur.execute(adapted, params)
+        return self._cur.execute(adapted)
+
+    def fetchone(self):
+        row = self._cur.fetchone()
+        return dict(row) if row is not None else None
+
+    def fetchall(self):
+        return [dict(r) for r in self._cur.fetchall()]
+
+    @property
+    def lastrowid(self):
+        return self._cur.lastrowid
+
+    def close(self):
+        self._cur.close()
+
+
+class _SQLiteConnection:
+    """Adaptador de conexión SQLite con autocommit y claves foráneas activadas."""
+
+    is_sqlite = True
+
+    def __init__(self, path: str):
+        self._conn = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
+        self._conn.row_factory = sqlite3.Row
+        self._conn.execute("PRAGMA foreign_keys = ON;")
+
+    def cursor(self):
+        return _SQLiteCursor(self._conn.cursor())
+
+    def close(self):
+        self._conn.close()
 
 
 def _build_db_config():
@@ -58,6 +117,8 @@ app = Flask(__name__, static_folder=None)
 
 
 def get_connection(include_db: bool = True):
+    if DB_ENGINE == "sqlite":
+        return _SQLiteConnection(SQLITE_PATH)
     cfg = dict(DB_CONFIG)
     if not include_db:
         cfg.pop("database", None)
@@ -72,7 +133,13 @@ def get_connection(include_db: bool = True):
                 close_fds=True,
             )
             time.sleep(2.5)
-        return pymysql.connect(**cfg)
+            try:
+                return pymysql.connect(**cfg)
+            except pymysql.err.OperationalError:
+                pass
+        if DB_ENGINE == "auto":
+            return _SQLiteConnection(SQLITE_PATH)
+        raise
 
 
 SEED_DATA = {
@@ -251,25 +318,36 @@ def generate_monthly_periods(cur, id_alquiler: int, start_str: str, end_str: str
             year += 1
 
 
-def init_db(force_reset: bool = False):
-    """Crea las 13 tablas en la base de datos MySQL configurada."""
-    db_name = DB_CONFIG["database"]
-    try:
-        conn = get_connection(include_db=False)
-        with conn.cursor() as c0:
-            c0.execute(
-                f"CREATE DATABASE IF NOT EXISTS `{db_name}` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
-            )
-        conn.close()
-    except Exception:
-        pass
+def _mysql_ddl_to_sqlite(stmt: str) -> str:
+    s = re.sub(r"\bINT\s+AUTO_INCREMENT\s+PRIMARY\s+KEY\b", "INTEGER PRIMARY KEY AUTOINCREMENT", stmt, flags=re.IGNORECASE)
+    s = re.sub(r"\bINT\s+PRIMARY\s+KEY\s+DEFAULT\s+1\b", "INTEGER PRIMARY KEY DEFAULT 1", s, flags=re.IGNORECASE)
+    s = re.sub(r"\)\s*ENGINE\s*=.*$", ")", s, flags=re.IGNORECASE | re.DOTALL)
+    return s
 
-    conn = get_connection(include_db=True)
+
+def init_db(force_reset: bool = False):
+    """Crea las 13 tablas en MySQL o SQLite según el entorno."""
+    conn = get_connection(include_db=False)
+    is_sqlite = getattr(conn, "is_sqlite", False)
+    db_name = DB_CONFIG["database"]
+
+    if not is_sqlite:
+        try:
+            with conn.cursor() as c0:
+                c0.execute(
+                    f"CREATE DATABASE IF NOT EXISTS `{db_name}` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+                )
+        except Exception:
+            pass
+        conn.close()
+        conn = get_connection(include_db=True)
+
     with conn.cursor() as cur:
-        cur.execute(f"USE `{db_name}`;")
+        if not is_sqlite:
+            cur.execute(f"USE `{db_name}`;")
 
         if force_reset:
-            cur.execute("SET FOREIGN_KEY_CHECKS = 0;")
+            cur.execute("PRAGMA foreign_keys = OFF;" if is_sqlite else "SET FOREIGN_KEY_CHECKS = 0;")
             for tbl in [
                 "comprobante_pago",
                 "pago",
@@ -286,7 +364,7 @@ def init_db(force_reset: bool = False):
                 "configuracion",
             ]:
                 cur.execute(f"DROP TABLE IF EXISTS `{tbl}`;")
-            cur.execute("SET FOREIGN_KEY_CHECKS = 1;")
+            cur.execute("PRAGMA foreign_keys = ON;" if is_sqlite else "SET FOREIGN_KEY_CHECKS = 1;")
 
         sql_path = os.path.join(BASE_DIR, "alkilix.sql")
         if os.path.exists(sql_path):
@@ -302,62 +380,63 @@ def init_db(force_reset: bool = False):
                     and not upper_stmt.startswith("CREATE DATABASE")
                     and not upper_stmt.startswith("USE ")
                 ):
-                    cur.execute(stmt)
+                    cur.execute(_mysql_ddl_to_sqlite(stmt) if is_sqlite else stmt)
 
         cur.execute("SELECT COUNT(*) AS c FROM `usuario`;")
         if cur.fetchone()["c"] == 0:
             seed_database(cur)
 
-        # Garantizar columnas de validación de depósitos y Yape en bases existentes
-        cur.execute("SHOW COLUMNS FROM `pago` LIKE 'banco_deposito';")
-        if not cur.fetchone():
-            cur.execute("ALTER TABLE `pago` ADD COLUMN `banco_deposito` VARCHAR(80) NOT NULL DEFAULT '' AFTER `medio_pago`;")
-        cur.execute("SHOW COLUMNS FROM `pago` LIKE 'estado_validacion';")
-        if not cur.fetchone():
-            cur.execute("ALTER TABLE `pago` ADD COLUMN `estado_validacion` VARCHAR(40) NOT NULL DEFAULT 'Validado' AFTER `numero_operacion`;")
-        cur.execute("SHOW COLUMNS FROM `falta_incumplimiento` LIKE 'leido';")
-        if not cur.fetchone():
-            cur.execute("ALTER TABLE `falta_incumplimiento` ADD COLUMN `leido` TINYINT(1) NOT NULL DEFAULT 0 AFTER `descripcion`;")
-        cur.execute("SHOW COLUMNS FROM `solicitud_contacto` LIKE 'atendida';")
-        if not cur.fetchone():
-            cur.execute("ALTER TABLE `solicitud_contacto` ADD COLUMN `atendida` TINYINT(1) NOT NULL DEFAULT 0 AFTER `fecha_visita`;")
-        cur.execute("SHOW COLUMNS FROM `solicitud_contacto` LIKE 'respuesta_admin';")
-        if not cur.fetchone():
-            cur.execute("ALTER TABLE `solicitud_contacto` ADD COLUMN `respuesta_admin` TEXT AFTER `fecha_visita`;")
-        cur.execute("ALTER TABLE `habitacion` MODIFY COLUMN `imagen` VARCHAR(255) NOT NULL DEFAULT 'room-5';")
-        cur.execute("SHOW COLUMNS FROM `habitacion` LIKE 'capacidad_personas';")
-        if not cur.fetchone():
-            cur.execute("ALTER TABLE `habitacion` ADD COLUMN `capacidad_personas` INT NOT NULL DEFAULT 1 AFTER `superficie`;")
-        room_extra_cols = [
-            ("mobiliario", "VARCHAR(40) NOT NULL DEFAULT 'Amoblada' AFTER `capacidad_personas`"),
-            ("tipo_bano", "VARCHAR(40) NOT NULL DEFAULT 'Baño privado' AFTER `mobiliario`"),
-            ("wifi", "TINYINT(1) NOT NULL DEFAULT 1 AFTER `orientacion`"),
-            ("agua_caliente", "TINYINT(1) NOT NULL DEFAULT 1 AFTER `wifi`"),
-            ("servicios_incluidos", "TINYINT(1) NOT NULL DEFAULT 1 AFTER `agua_caliente`"),
-            ("escritorio", "TINYINT(1) NOT NULL DEFAULT 1 AFTER `servicios_incluidos`"),
-            ("armario", "TINYINT(1) NOT NULL DEFAULT 1 AFTER `escritorio`"),
-            ("cocina", "TINYINT(1) NOT NULL DEFAULT 1 AFTER `armario`"),
-            ("lavanderia", "TINYINT(1) NOT NULL DEFAULT 1 AFTER `cocina`"),
-            ("entrada_independiente", "TINYINT(1) NOT NULL DEFAULT 0 AFTER `lavanderia`"),
-            ("imagen_2", "VARCHAR(255) NOT NULL DEFAULT 'detail' AFTER `imagen`"),
-            ("imagen_3", "VARCHAR(255) NOT NULL DEFAULT 'detail-side' AFTER `imagen_2`"),
-        ]
-        for col_name, col_def in room_extra_cols:
-            cur.execute(f"SHOW COLUMNS FROM `habitacion` LIKE '{col_name}';")
+        if not is_sqlite:
+            # Garantizar columnas de validación de depósitos y Yape en bases existentes MySQL
+            cur.execute("SHOW COLUMNS FROM `pago` LIKE 'banco_deposito';")
             if not cur.fetchone():
-                cur.execute(f"ALTER TABLE `habitacion` ADD COLUMN `{col_name}` {col_def};")
-        cur.execute("SHOW COLUMNS FROM `configuracion` LIKE 'gmail_user';")
-        if not cur.fetchone():
-            cur.execute("ALTER TABLE `configuracion` ADD COLUMN `gmail_user` VARCHAR(160) NOT NULL DEFAULT '' AFTER `correo`;")
-        cur.execute("SHOW COLUMNS FROM `configuracion` LIKE 'gmail_app_password';")
-        if not cur.fetchone():
-            cur.execute("ALTER TABLE `configuracion` ADD COLUMN `gmail_app_password` VARCHAR(160) NOT NULL DEFAULT '' AFTER `gmail_user`;")
-        cur.execute("SHOW COLUMNS FROM `configuracion` LIKE 'tiktok_url';")
-        if not cur.fetchone():
-            cur.execute("ALTER TABLE `configuracion` ADD COLUMN `tiktok_url` VARCHAR(255) NOT NULL DEFAULT 'https://www.tiktok.com/' AFTER `gmail_app_password`;")
-        cur.execute("SHOW COLUMNS FROM `configuracion` LIKE 'facebook_url';")
-        if not cur.fetchone():
-            cur.execute("ALTER TABLE `configuracion` ADD COLUMN `facebook_url` VARCHAR(255) NOT NULL DEFAULT 'https://www.facebook.com/' AFTER `tiktok_url`;")
+                cur.execute("ALTER TABLE `pago` ADD COLUMN `banco_deposito` VARCHAR(80) NOT NULL DEFAULT '' AFTER `medio_pago`;")
+            cur.execute("SHOW COLUMNS FROM `pago` LIKE 'estado_validacion';")
+            if not cur.fetchone():
+                cur.execute("ALTER TABLE `pago` ADD COLUMN `estado_validacion` VARCHAR(40) NOT NULL DEFAULT 'Validado' AFTER `numero_operacion`;")
+            cur.execute("SHOW COLUMNS FROM `falta_incumplimiento` LIKE 'leido';")
+            if not cur.fetchone():
+                cur.execute("ALTER TABLE `falta_incumplimiento` ADD COLUMN `leido` TINYINT(1) NOT NULL DEFAULT 0 AFTER `descripcion`;")
+            cur.execute("SHOW COLUMNS FROM `solicitud_contacto` LIKE 'atendida';")
+            if not cur.fetchone():
+                cur.execute("ALTER TABLE `solicitud_contacto` ADD COLUMN `atendida` TINYINT(1) NOT NULL DEFAULT 0 AFTER `fecha_visita`;")
+            cur.execute("SHOW COLUMNS FROM `solicitud_contacto` LIKE 'respuesta_admin';")
+            if not cur.fetchone():
+                cur.execute("ALTER TABLE `solicitud_contacto` ADD COLUMN `respuesta_admin` TEXT AFTER `fecha_visita`;")
+            cur.execute("ALTER TABLE `habitacion` MODIFY COLUMN `imagen` VARCHAR(255) NOT NULL DEFAULT 'room-5';")
+            cur.execute("SHOW COLUMNS FROM `habitacion` LIKE 'capacidad_personas';")
+            if not cur.fetchone():
+                cur.execute("ALTER TABLE `habitacion` ADD COLUMN `capacidad_personas` INT NOT NULL DEFAULT 1 AFTER `superficie`;")
+            room_extra_cols = [
+                ("mobiliario", "VARCHAR(40) NOT NULL DEFAULT 'Amoblada' AFTER `capacidad_personas`"),
+                ("tipo_bano", "VARCHAR(40) NOT NULL DEFAULT 'Baño privado' AFTER `mobiliario`"),
+                ("wifi", "TINYINT(1) NOT NULL DEFAULT 1 AFTER `orientacion`"),
+                ("agua_caliente", "TINYINT(1) NOT NULL DEFAULT 1 AFTER `wifi`"),
+                ("servicios_incluidos", "TINYINT(1) NOT NULL DEFAULT 1 AFTER `agua_caliente`"),
+                ("escritorio", "TINYINT(1) NOT NULL DEFAULT 1 AFTER `servicios_incluidos`"),
+                ("armario", "TINYINT(1) NOT NULL DEFAULT 1 AFTER `escritorio`"),
+                ("cocina", "TINYINT(1) NOT NULL DEFAULT 1 AFTER `armario`"),
+                ("lavanderia", "TINYINT(1) NOT NULL DEFAULT 1 AFTER `cocina`"),
+                ("entrada_independiente", "TINYINT(1) NOT NULL DEFAULT 0 AFTER `lavanderia`"),
+                ("imagen_2", "VARCHAR(255) NOT NULL DEFAULT 'detail' AFTER `imagen`"),
+                ("imagen_3", "VARCHAR(255) NOT NULL DEFAULT 'detail-side' AFTER `imagen_2`"),
+            ]
+            for col_name, col_def in room_extra_cols:
+                cur.execute(f"SHOW COLUMNS FROM `habitacion` LIKE '{col_name}';")
+                if not cur.fetchone():
+                    cur.execute(f"ALTER TABLE `habitacion` ADD COLUMN `{col_name}` {col_def};")
+            cur.execute("SHOW COLUMNS FROM `configuracion` LIKE 'gmail_user';")
+            if not cur.fetchone():
+                cur.execute("ALTER TABLE `configuracion` ADD COLUMN `gmail_user` VARCHAR(160) NOT NULL DEFAULT '' AFTER `correo`;")
+            cur.execute("SHOW COLUMNS FROM `configuracion` LIKE 'gmail_app_password';")
+            if not cur.fetchone():
+                cur.execute("ALTER TABLE `configuracion` ADD COLUMN `gmail_app_password` VARCHAR(160) NOT NULL DEFAULT '' AFTER `gmail_user`;")
+            cur.execute("SHOW COLUMNS FROM `configuracion` LIKE 'tiktok_url';")
+            if not cur.fetchone():
+                cur.execute("ALTER TABLE `configuracion` ADD COLUMN `tiktok_url` VARCHAR(255) NOT NULL DEFAULT 'https://www.tiktok.com/' AFTER `gmail_app_password`;")
+            cur.execute("SHOW COLUMNS FROM `configuracion` LIKE 'facebook_url';")
+            if not cur.fetchone():
+                cur.execute("ALTER TABLE `configuracion` ADD COLUMN `facebook_url` VARCHAR(255) NOT NULL DEFAULT 'https://www.facebook.com/' AFTER `tiktok_url`;")
     conn.close()
 
 
