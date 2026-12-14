@@ -1,0 +1,17 @@
+DirectoryIndex index.html index.php
+Options -Indexes
+
+<FilesMatch "^(\.db_config\.php|_migrate_seed\.php|alkilix\.sql|\.env|Procfile|requirements\.txt|app\.py)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule ^api/(.*)$ api.php?_route=$1 [QSA,L]
+</IfModule>

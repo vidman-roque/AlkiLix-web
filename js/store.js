@@ -262,15 +262,40 @@
     return u;
   }
 
+  function getAppBaseUrl() {
+    const p = location.pathname || '/';
+    const dir = p.endsWith('/')
+      ? p
+      : /\.[a-z0-9]+$/i.test(p)
+        ? p.replace(/[^/]+$/, '')
+        : `${p}/`;
+    return `${location.origin}${dir}`;
+  }
+
   async function apiCall(path, method = 'GET', body = null) {
     if (location.protocol === 'file:') return null;
     try {
-      const opts = { method, headers: {} };
-      if (body !== null) {
-        opts.headers['Content-Type'] = 'application/json';
-        opts.body = JSON.stringify(body);
+      const base = getAppBaseUrl();
+      const cleanPath = String(path || '').replace(/^\/+/, '');
+      const routeOnly = cleanPath.replace(/^api\/+/, '');
+      const primaryUrl = `${base}${cleanPath}`;
+
+      const buildOpts = m => {
+        const o = { method: m, headers: {} };
+        if (body !== null && m !== 'GET') {
+          o.headers['Content-Type'] = 'application/json';
+          o.body = JSON.stringify(body);
+        }
+        return o;
+      };
+
+      let res = await fetch(primaryUrl, buildOpts(method));
+      if ((res.status === 404 || res.status === 405 || (res.status === 403 && !['GET', 'POST'].includes(method))) && cleanPath.startsWith('api/')) {
+        const fallbackMethod = method === 'GET' ? 'GET' : 'POST';
+        const fallbackUrl = `${base}api.php?_route=${encodeURIComponent(routeOnly)}&_method=${encodeURIComponent(method)}`;
+        res = await fetch(fallbackUrl, buildOpts(fallbackMethod));
       }
-      const res = await fetch(path, opts);
+
       const json = await res.json().catch(() => null);
       if (json && json.state && Array.isArray(json.state.rooms)) {
         data = ensureCollections(json.state);

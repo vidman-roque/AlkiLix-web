@@ -752,7 +752,12 @@
       toast(`Comprobante ${rec.tipo} ${rec.numero} listo (${euro(rec.montoTotal)}).`);
       return;
     }
-    const logoUrl = `${location.origin}/logo/logoA.svg`;
+    const baseDir = (location.pathname || '/').endsWith('/')
+      ? location.pathname
+      : /\.[a-z0-9]+$/i.test(location.pathname)
+        ? location.pathname.replace(/[^/]+$/, '')
+        : `${location.pathname}/`;
+    const logoUrl = `${location.origin}${baseDir}logo/logoA.svg`;
     win.document.write(`<!DOCTYPE html>
       <html lang="es">
       <head>
@@ -1537,7 +1542,12 @@
         const dni = cmdBtn.getAttribute('data-dni') || '';
         const savedPass = cmdBtn.getAttribute('data-password') || '';
         const regBy = cmdBtn.getAttribute('data-reg-by') || 'admin';
-        const loginUrl = `${location.origin}/#login`;
+        const baseDir = (location.pathname || '/').endsWith('/')
+          ? location.pathname
+          : /\.[a-z0-9]+$/i.test(location.pathname)
+            ? location.pathname.replace(/[^/]+$/, '')
+            : `${location.pathname}/`;
+        const loginUrl = `${location.origin}${baseDir}#login`;
         const isClientSelfRegistered = regBy === 'client' && savedPass && savedPass !== 'libre' && savedPass !== dni;
         const passLine = isClientSelfRegistered
           ? `• Contraseña creada en tu registro: ${savedPass}`
@@ -1998,10 +2008,21 @@
       reader.readAsDataURL(file);
 
       if (location.protocol !== 'file:') {
+        const baseDir = (location.pathname || '/').endsWith('/')
+          ? location.pathname
+          : /\.[a-z0-9]+$/i.test(location.pathname)
+            ? location.pathname.replace(/[^/]+$/, '')
+            : `${location.pathname}/`;
         const fd = new FormData();
         fd.append('image', file);
-        fetch('/api/rooms/upload-image', { method: 'POST', body: fd })
-          .then(r => (r.ok ? r.json() : Promise.reject(new Error('STATIC_HOST'))))
+        fetch(`${location.origin}${baseDir}api/rooms/upload-image`, { method: 'POST', body: fd })
+          .then(r => {
+            if (r.ok) return r.json();
+            const fd2 = new FormData();
+            fd2.append('image', file);
+            return fetch(`${location.origin}${baseDir}api.php?_route=rooms/upload-image`, { method: 'POST', body: fd2 })
+              .then(r2 => (r2.ok ? r2.json() : Promise.reject(new Error('STATIC_HOST'))));
+          })
           .then(json => {
             if (json && json.ok && json.image) {
               if (imgHidden) imgHidden.value = json.image;

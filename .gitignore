@@ -11,6 +11,8 @@ env/
 # Variables de entorno, tokens y bases de datos locales con credenciales
 .env
 .env.*
+.db_config.php
+_migrate_seed.php
 token.json
 credentials.json
 *.db
